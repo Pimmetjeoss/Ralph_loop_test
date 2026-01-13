@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { getToken } from './auth.js';
-import { upsertOrder } from './supabase.js';
+import { upsertOrder, upsertOffer } from './supabase.js';
 import { getLogger } from '../lib/logger.js';
 import type { ProblemDetails } from '../types/bol.js';
 
@@ -632,6 +632,118 @@ export async function fetchAndStoreOrders(): Promise<FetchAndStoreOrdersResult> 
     failureCount: result.failureCount,
     notFoundCount: result.notFoundCount,
     total: TEST_ORDER_IDS.length,
+  });
+
+  return result;
+}
+
+/**
+ * Known test Offer IDs from the Bol.com Demo environment.
+ * These are static IDs that return consistent demo data.
+ */
+export const TEST_OFFER_IDS = [
+  '13722de8-8182-d161-5422-4a0a1caab5c8',
+] as const;
+
+/**
+ * Result type for fetchAndStoreOffers operation.
+ */
+export interface FetchAndStoreOffersResult {
+  /** Number of offers successfully synced */
+  successCount: number;
+  /** Number of offers that failed to sync */
+  failureCount: number;
+  /** Number of offers that were not found (404) */
+  notFoundCount: number;
+  /** Details of failed offers */
+  failures: Array<{
+    offerId: string;
+    error: string;
+  }>;
+}
+
+/**
+ * Fetches all test offers from Bol.com Demo API and upserts them to Supabase.
+ *
+ * This function iterates through all known test Offer IDs, fetches each offer
+ * from the Bol.com API, and upserts it to the Supabase `bol_offers` table.
+ *
+ * Error handling:
+ * - Continues processing remaining offers if one fails
+ * - Logs failures for debugging
+ * - Returns summary with success/failure counts
+ *
+ * @returns FetchAndStoreOffersResult with counts and failure details
+ *
+ * @example
+ * ```typescript
+ * const result = await fetchAndStoreOffers();
+ * console.log(`Synced ${result.successCount} offers`);
+ * if (result.failures.length > 0) {
+ *   console.error('Failed offers:', result.failures);
+ * }
+ * ```
+ */
+export async function fetchAndStoreOffers(): Promise<FetchAndStoreOffersResult> {
+  const logger = getLogger();
+
+  const result: FetchAndStoreOffersResult = {
+    successCount: 0,
+    failureCount: 0,
+    notFoundCount: 0,
+    failures: [],
+  };
+
+  logger.info('Starting offers sync', { offerCount: TEST_OFFER_IDS.length });
+
+  for (const offerId of TEST_OFFER_IDS) {
+    try {
+      // Fetch offer from Bol.com API
+      const offerResult = await getOffer(offerId);
+
+      if (!offerResult.success) {
+        if (offerResult.notFound) {
+          // Offer not found - log and continue
+          logger.warn('Offer not found during sync, skipping', { offerId });
+          result.notFoundCount++;
+          continue;
+        }
+
+        // Other error - log failure and continue
+        const errorMessage = offerResult.error.message;
+        logger.error('Failed to fetch offer during sync', {
+          offerId,
+          error: errorMessage,
+        });
+        result.failureCount++;
+        result.failures.push({ offerId, error: errorMessage });
+        continue;
+      }
+
+      // Upsert offer to Supabase
+      await upsertOffer(offerResult.offer);
+      result.successCount++;
+
+      logger.debug('Offer synced successfully', { offerId });
+    } catch (error) {
+      // Catch any unexpected errors (e.g., Supabase upsert failures)
+      const errorMessage = error instanceof Error ? error.message : String(error);
+
+      logger.error('Unexpected error syncing offer', {
+        offerId,
+        error: errorMessage,
+      });
+
+      result.failureCount++;
+      result.failures.push({ offerId, error: errorMessage });
+    }
+  }
+
+  logger.info('Offers sync completed', {
+    successCount: result.successCount,
+    failureCount: result.failureCount,
+    notFoundCount: result.notFoundCount,
+    total: TEST_OFFER_IDS.length,
   });
 
   return result;

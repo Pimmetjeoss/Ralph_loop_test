@@ -127,7 +127,7 @@
   - `upsertOffer(offer)` method
   - Transform API response to database schema (offer_id, ean, bundle_prices, stock, etc.)
   - Use onConflict: 'offer_id' for upsert behavior
-- [ ] T024 [US3] Implement `fetchAndStoreOffers()` in `src/services/bolApi.ts`:
+- [x] T024 [US3] Implement `fetchAndStoreOffers()` in `src/services/bolApi.ts`:
   - Fetch test Offer ID (13722de8-8182-d161-5422-4a0a1caab5c8)
   - Upsert offer to Supabase
   - Log any errors
