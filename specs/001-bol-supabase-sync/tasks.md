@@ -179,6 +179,101 @@
 
 ---
 
+## Phase 8: Quality Assurance & Testing
+
+**Purpose**: Add comprehensive unit tests and enhance code quality tooling
+
+**Why now**: Core functionality is complete. Unit tests ensure individual components work correctly in isolation, catch regressions, and document expected behavior.
+
+### Unit Tests for Core Modules
+
+- [x] T034 [P] Create unit tests for config module in `tests/unit/config.test.ts`:
+  - Test loadConfig() with valid environment variables
+  - Test loadConfig() throws ConfigError for missing required vars
+  - Test loadConfig() throws ConfigError for invalid SUPABASE_URL format
+  - Test getConfig() singleton caching behavior
+  - Test resetConfig() clears cached config
+  - Mock process.env for isolated testing
+
+- [ ] T035 [P] Create unit tests for logger module in `tests/unit/logger.test.ts`:
+  - Test LogLevel enum ordering (DEBUG < INFO < WARN < ERROR)
+  - Test Logger filters messages below minLevel
+  - Test Logger outputs JSON format with timestamp, level, message
+  - Test Logger includes context when provided
+  - Test Logger.error() writes to stderr, others to stdout
+  - Test pretty mode formats JSON with indentation
+  - Test getLogger() respects LOG_LEVEL and NODE_ENV environment variables
+
+- [ ] T036 [P] Create unit tests for auth module in `tests/unit/auth.test.ts`:
+  - Test requestToken() makes correct POST request with Basic Auth header
+  - Test requestToken() converts expires_in to absolute timestamp
+  - Test requestToken() retries on 5xx errors with exponential backoff
+  - Test requestToken() throws AuthError immediately on 401/403
+  - Test isTokenValid() returns false for expired tokens
+  - Test isTokenValid() returns false when token expires within buffer
+  - Test getToken() returns cached token when valid
+  - Test getToken() requests new token when cache empty or expired
+  - Test getToken() single-flight pattern prevents concurrent requests
+  - Test clearTokenCache() resets cache and pending request
+  - Mock axios for isolated testing
+
+- [ ] T037 [P] Create unit tests for bolApi module in `tests/unit/bolApi.test.ts`:
+  - Test parseRetryAfter() with numeric seconds value
+  - Test parseRetryAfter() with HTTP-date format
+  - Test parseRetryAfter() returns default for missing/invalid header
+  - Test parseRetryAfter() caps delay at MAX_RETRY_DELAY_MS
+  - Test parseProblemDetails() validates RFC 7807 required fields
+  - Test parseProblemDetails() handles optional fields correctly
+  - Test parseProblemDetails() returns undefined for invalid format
+  - Test createSyntheticProblemDetails() creates valid structure
+  - Test withRateLimitHandling() retries on 429 with Retry-After
+  - Test withRateLimitHandling() throws after max retries exceeded
+  - Test getOrder() returns success result with order data
+  - Test getOrder() returns notFound for 404 response
+  - Test getOffer() returns success result with offer data
+  - Test getOffer() returns notFound for 404 response
+  - Mock axios for isolated testing
+
+- [ ] T038 [P] Create unit tests for type transformations in `tests/unit/bol-types.test.ts`:
+  - Test transformOrderToDbEntity() maps all fields correctly
+  - Test transformOrderToDbEntity() handles optional fields (null for missing)
+  - Test transformOrderToDbEntity() sets synced_at to current timestamp
+  - Test transformOfferToDbEntity() maps all fields correctly
+  - Test transformOfferToDbEntity() extracts fulfilment.method correctly
+  - Test transformOfferToDbEntity() handles optional fields (null for missing)
+
+- [ ] T039 [P] Create unit tests for CLI sync module in `tests/unit/sync.test.ts`:
+  - Test parseArgs() parses --verbose/-v flag
+  - Test parseArgs() parses --help/-h flag
+  - Test parseArgs() parses --orders-only flag
+  - Test parseArgs() parses --offers-only flag
+  - Test parseArgs() ignores unknown arguments
+  - Test setupShutdownHandlers() sets shutdownRequested on SIGINT
+  - Test isShutdownRequested() returns current state
+  - Test resetShutdownState() clears shutdown flag
+
+### ESLint Configuration Enhancement
+
+- [ ] T040 Enhance ESLint configuration in `eslint.config.js`:
+  - Add linting for test files (`tests/**/*.ts`)
+  - Enable `@typescript-eslint/explicit-function-return-type` for src files (warn)
+  - Add `no-console` rule with exceptions for logger module
+  - Add `@typescript-eslint/strict-boolean-expressions` rule (warn)
+  - Add `@typescript-eslint/no-floating-promises` rule (error)
+  - Ensure all rules pass on existing codebase (fix or configure appropriately)
+
+### Test Infrastructure
+
+- [ ] T041 Add test coverage reporting to project:
+  - Configure vitest for coverage collection in `vitest.config.ts`
+  - Add `test:coverage` script to `package.json`
+  - Set coverage thresholds: statements 80%, branches 70%, functions 80%, lines 80%
+  - Add `coverage/` to `.gitignore` (if not already present)
+
+**Checkpoint**: Unit tests provide >80% code coverage, ESLint catches potential issues early
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -190,6 +285,7 @@
 - **User Story 3 (Phase 5)**: Depends on US1 (authentication required for API calls)
 - **User Story 4 (Phase 6)**: Depends on US1, US2, US3 (orchestrates all components)
 - **Polish (Phase 7)**: Depends on all user stories being complete
+- **Quality Assurance (Phase 8)**: Depends on Phase 7 - tests verify completed implementation
 
 ### User Story Dependencies
 
@@ -244,6 +340,20 @@ T029: Validate .env.example
 T030: Ensure RFC 7807 parsing
 ```
 
+**Phase 8 (Quality Assurance)**:
+```bash
+# These can run in parallel (all unit test tasks):
+T034: Unit tests for config module
+T035: Unit tests for logger module
+T036: Unit tests for auth module
+T037: Unit tests for bolApi module
+T038: Unit tests for type transformations
+T039: Unit tests for CLI sync module
+# After unit tests complete:
+T040: Enhance ESLint configuration
+T041: Add test coverage reporting
+```
+
 ---
 
 ## Implementation Strategy
@@ -290,7 +400,8 @@ Based on dependencies, files should be created in this order:
 | Phase 5: User Story 3 | 3 | 0 |
 | Phase 6: User Story 4 | 4 | 0 |
 | Phase 7: Polish | 5 | 2 |
-| **Total** | **33** | **8** |
+| Phase 8: Quality Assurance | 8 | 6 |
+| **Total** | **41** | **14** |
 
 ### Tasks per User Story
 
