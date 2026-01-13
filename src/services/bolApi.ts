@@ -2,7 +2,124 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import { getToken } from './auth.js';
 import { upsertOrder, upsertOffer } from './supabase.js';
 import { getLogger } from '../lib/logger.js';
-import type { ProblemDetails } from '../types/bol.js';
+import type { ProblemDetails, ProblemViolation } from '../types/bol.js';
+
+/**
+ * Parses a response body as RFC 7807 Problem Details format.
+ * Validates the structure and returns a properly typed ProblemDetails object,
+ * or undefined if the response doesn't conform to the format.
+ *
+ * RFC 7807 defines these standard members:
+ * - type (string): A URI reference that identifies the problem type
+ * - title (string): A short, human-readable summary of the problem type
+ * - status (number): The HTTP status code
+ * - detail (string, optional): A human-readable explanation specific to this occurrence
+ * - instance (string, optional): A URI reference that identifies the specific occurrence
+ *
+ * Bol.com extensions:
+ * - violations (array, optional): List of validation violations
+ *
+ * @param data - The response data to parse
+ * @returns Parsed ProblemDetails or undefined if not valid RFC 7807 format
+ */
+export function parseProblemDetails(data: unknown): ProblemDetails | undefined {
+  // Must be a non-null object
+  if (data === null || typeof data !== 'object') {
+    return undefined;
+  }
+
+  const obj = data as Record<string, unknown>;
+
+  // RFC 7807 requires 'type' and 'title' as minimum (though status is commonly included)
+  // We require at least type, title, and status for proper problem details
+  if (
+    typeof obj.type !== 'string' ||
+    typeof obj.title !== 'string' ||
+    typeof obj.status !== 'number'
+  ) {
+    return undefined;
+  }
+
+  // Validate optional detail field
+  if (obj.detail !== undefined && typeof obj.detail !== 'string') {
+    return undefined;
+  }
+
+  // Validate optional violations array (Bol.com extension)
+  let violations: ProblemViolation[] | undefined;
+  if (obj.violations !== undefined) {
+    if (!Array.isArray(obj.violations)) {
+      return undefined;
+    }
+    violations = [];
+    for (const v of obj.violations) {
+      if (
+        v === null ||
+        typeof v !== 'object' ||
+        typeof (v as Record<string, unknown>).name !== 'string' ||
+        typeof (v as Record<string, unknown>).reason !== 'string'
+      ) {
+        // If violations array contains invalid entries, skip them but continue
+        continue;
+      }
+      violations.push({
+        name: (v as Record<string, unknown>).name as string,
+        reason: (v as Record<string, unknown>).reason as string,
+      });
+    }
+  }
+
+  return {
+    type: obj.type,
+    title: obj.title,
+    status: obj.status,
+    detail: obj.detail as string | undefined,
+    violations,
+  };
+}
+
+/**
+ * Creates an RFC 7807 Problem Details object for cases where the API
+ * returns an error without proper problem format.
+ *
+ * @param statusCode - HTTP status code
+ * @param message - Error message
+ * @returns Synthetic ProblemDetails object
+ */
+export function createSyntheticProblemDetails(
+  statusCode: number,
+  message: string
+): ProblemDetails {
+  return {
+    type: 'https://api.bol.com/problems/unknown',
+    title: getStatusTitle(statusCode),
+    status: statusCode,
+    detail: message,
+  };
+}
+
+/**
+ * Gets a human-readable title for an HTTP status code.
+ *
+ * @param statusCode - HTTP status code
+ * @returns Human-readable title
+ */
+function getStatusTitle(statusCode: number): string {
+  const titles: Record<number, string> = {
+    400: 'Bad Request',
+    401: 'Unauthorized',
+    403: 'Forbidden',
+    404: 'Not Found',
+    405: 'Method Not Allowed',
+    408: 'Request Timeout',
+    429: 'Too Many Requests',
+    500: 'Internal Server Error',
+    502: 'Bad Gateway',
+    503: 'Service Unavailable',
+    504: 'Gateway Timeout',
+  };
+  return titles[statusCode] ?? 'Error';
+}
 
 /**
  * Bol.com Retailer API Demo environment base URL.
@@ -81,9 +198,21 @@ function createBolApiClient(): AxiosInstance {
       });
       return response;
     },
-    (error: AxiosError<ProblemDetails>) => {
+    (error: AxiosError) => {
       const statusCode = error.response?.status;
-      const problemDetails = error.response?.data;
+
+      // Parse response data as RFC 7807 Problem Details
+      // If parsing fails, create synthetic problem details
+      let problemDetails: ProblemDetails | undefined = parseProblemDetails(error.response?.data);
+
+      if (!problemDetails && statusCode !== undefined) {
+        // Response didn't have valid RFC 7807 format, create synthetic problem details
+        problemDetails = createSyntheticProblemDetails(statusCode, error.message);
+        logger.debug('Created synthetic problem details for non-RFC 7807 response', {
+          statusCode,
+          originalData: error.response?.data,
+        });
+      }
 
       logger.error('Bol.com API error', {
         status: statusCode,
@@ -91,6 +220,9 @@ function createBolApiClient(): AxiosInstance {
         error: error.message,
         problemDetails: problemDetails,
       });
+
+      // Attach parsed problem details to the error for downstream handling
+      (error as AxiosError & { problemDetails?: ProblemDetails }).problemDetails = problemDetails;
 
       return Promise.reject(error);
     }
@@ -319,11 +451,12 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
   } catch (error) {
     if (axios.isAxiosError(error)) {
       const statusCode = error.response?.status;
-      const problemDetails = error.response?.data as ProblemDetails | undefined;
+      // Get parsed problem details from interceptor (properly validated RFC 7807 format)
+      const problemDetails = (error as AxiosError & { problemDetails?: ProblemDetails }).problemDetails;
 
       // Handle 404 - order not found
       if (statusCode === 404) {
-        logger.warn('Order not found', { orderId });
+        logger.warn('Order not found', { orderId, problemDetails });
         return {
           success: false,
           notFound: true,
@@ -333,7 +466,7 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
       // Handle 429 - rate limit exceeded (after max retries exhausted)
       if (statusCode === 429) {
         const apiError = new BolApiError(
-          `Rate limit exceeded for order ${orderId} after max retries`,
+          problemDetails?.detail ?? `Rate limit exceeded for order ${orderId} after max retries`,
           statusCode,
           problemDetails
         );
@@ -351,9 +484,10 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
         };
       }
 
-      // Other API errors
+      // Other API errors - use problem details message if available
+      const errorMessage = problemDetails?.detail ?? error.message;
       const apiError = new BolApiError(
-        `Failed to fetch order ${orderId}: ${error.message}`,
+        `Failed to fetch order ${orderId}: ${errorMessage}`,
         statusCode,
         problemDetails
       );
@@ -361,7 +495,7 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
       logger.error('Failed to fetch order', {
         orderId,
         statusCode,
-        error: error.message,
+        error: errorMessage,
         problemDetails,
       });
 
@@ -372,16 +506,22 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
       };
     }
 
-    // Non-axios errors (network issues, etc.)
+    // Non-axios errors (network issues, etc.) - create synthetic problem details
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const syntheticProblem = createSyntheticProblemDetails(0, errorMessage);
+    syntheticProblem.type = 'https://api.bol.com/problems/network-error';
+    syntheticProblem.title = 'Network Error';
+
     const unknownError = new BolApiError(
-      `Unexpected error fetching order ${orderId}: ${error instanceof Error ? error.message : String(error)}`,
+      `Unexpected error fetching order ${orderId}: ${errorMessage}`,
       undefined,
-      undefined
+      syntheticProblem
     );
 
     logger.error('Unexpected error fetching order', {
       orderId,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage,
+      problemDetails: syntheticProblem,
     });
 
     return {
@@ -499,11 +639,12 @@ export async function getOffer(offerId: string): Promise<GetOfferResult> {
   } catch (error) {
     if (axios.isAxiosError(error)) {
       const statusCode = error.response?.status;
-      const problemDetails = error.response?.data as ProblemDetails | undefined;
+      // Get parsed problem details from interceptor (properly validated RFC 7807 format)
+      const problemDetails = (error as AxiosError & { problemDetails?: ProblemDetails }).problemDetails;
 
       // Handle 404 - offer not found
       if (statusCode === 404) {
-        logger.warn('Offer not found', { offerId });
+        logger.warn('Offer not found', { offerId, problemDetails });
         return {
           success: false,
           notFound: true,
@@ -513,7 +654,7 @@ export async function getOffer(offerId: string): Promise<GetOfferResult> {
       // Handle 429 - rate limit exceeded (after max retries exhausted)
       if (statusCode === 429) {
         const apiError = new BolApiError(
-          `Rate limit exceeded for offer ${offerId} after max retries`,
+          problemDetails?.detail ?? `Rate limit exceeded for offer ${offerId} after max retries`,
           statusCode,
           problemDetails
         );
@@ -531,9 +672,10 @@ export async function getOffer(offerId: string): Promise<GetOfferResult> {
         };
       }
 
-      // Other API errors
+      // Other API errors - use problem details message if available
+      const errorMessage = problemDetails?.detail ?? error.message;
       const apiError = new BolApiError(
-        `Failed to fetch offer ${offerId}: ${error.message}`,
+        `Failed to fetch offer ${offerId}: ${errorMessage}`,
         statusCode,
         problemDetails
       );
@@ -541,7 +683,7 @@ export async function getOffer(offerId: string): Promise<GetOfferResult> {
       logger.error('Failed to fetch offer', {
         offerId,
         statusCode,
-        error: error.message,
+        error: errorMessage,
         problemDetails,
       });
 
@@ -552,16 +694,22 @@ export async function getOffer(offerId: string): Promise<GetOfferResult> {
       };
     }
 
-    // Non-axios errors (network issues, etc.)
+    // Non-axios errors (network issues, etc.) - create synthetic problem details
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const syntheticProblem = createSyntheticProblemDetails(0, errorMessage);
+    syntheticProblem.type = 'https://api.bol.com/problems/network-error';
+    syntheticProblem.title = 'Network Error';
+
     const unknownError = new BolApiError(
-      `Unexpected error fetching offer ${offerId}: ${error instanceof Error ? error.message : String(error)}`,
+      `Unexpected error fetching offer ${offerId}: ${errorMessage}`,
       undefined,
-      undefined
+      syntheticProblem
     );
 
     logger.error('Unexpected error fetching offer', {
       offerId,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage,
+      problemDetails: syntheticProblem,
     });
 
     return {

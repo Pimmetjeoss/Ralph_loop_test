@@ -172,7 +172,7 @@
 **Purpose**: Final validation and improvements that affect multiple user stories
 
 - [x] T029 [P] Validate all environment variables are documented in `.env.example`
-- [ ] T030 [P] Ensure all API errors return structured RFC 7807 Problem format parsing in `src/services/bolApi.ts`
+- [x] T030 [P] Ensure all API errors return structured RFC 7807 Problem format parsing in `src/services/bolApi.ts`
 - [ ] T031 Verify upsert idempotency: running sync twice does not create duplicates
 - [ ] T032 Run quickstart.md validation - verify documented steps work correctly
 - [ ] T033 Add graceful shutdown handling for SIGINT/SIGTERM in `src/cli/sync.ts`
