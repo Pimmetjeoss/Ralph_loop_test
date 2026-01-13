@@ -1,0 +1,4 @@
+# Progress log
+
+## learnings
+(patterns discoverd during implementation)
