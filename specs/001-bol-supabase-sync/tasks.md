@@ -93,7 +93,7 @@
   - GET `/orders/{orderId}` endpoint
   - Parse response to Order type
   - Handle 404 (order not found) gracefully
-- [ ] T019 [US2] Implement rate limit handling in `src/services/bolApi.ts`:
+- [x] T019 [US2] Implement rate limit handling in `src/services/bolApi.ts`:
   - Detect 429 status and parse Retry-After header
   - Wait and retry after specified duration
   - Log rate limit events
