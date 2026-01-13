@@ -29,7 +29,7 @@
 - [x] T004 [P] Install dev dependencies: `typescript`, `vitest`, `@types/node`
 - [x] T005 [P] Create `tsconfig.json` with strict mode, ES2022 target, Node16 module resolution
 - [x] T006 [P] Create `.env.example` template with required env vars (BOL_CLIENT_ID, BOL_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-- [ ] T007 Add npm scripts to `package.json`: "sync", "build", "test", "typecheck", "lint"
+- [x] T007 Add npm scripts to `package.json`: "sync", "build", "test", "typecheck", "lint"
 
 ---
 

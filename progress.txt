@@ -1,4 +1,48 @@
 # Progress log
 
+## T001 - Create project directory structure
+- Created src/ directories: types/, services/, cli/, lib/
+- Created tests/ directories: unit/, integration/, e2e/
+- Added .gitkeep files to track empty directories
+- Added .gitignore for Node.js/TypeScript project
+- Committed: feat(T001): Create project directory structure
+
+## T003 - Install production dependencies
+- Installed @supabase/supabase-js (^2.90.1)
+- Installed axios (^1.13.2)
+- Installed dotenv (^17.2.3)
+- Generated package-lock.json
+- Committed: feat(T003): Install production dependencies
+
 ## learnings
 (patterns discoverd during implementation)
+## T004 - Install dev dependencies
+- Installed typescript (^5.9.3)
+- Installed vitest (^4.0.17)
+- Installed @types/node (^25.0.8)
+- Updated package.json with devDependencies section
+- Committed: feat(T004): Install dev dependencies
+
+## T005 - Create TypeScript configuration
+- Created tsconfig.json with strict mode enabled
+- Target: ES2022, Module: Node16, ModuleResolution: Node16
+- Output directory: dist/, Root directory: src/
+- Strict type checking options enabled (noUncheckedIndexedAccess, noImplicitReturns, noFallthroughCasesInSwitch, noUnusedLocals, noUnusedParameters)
+- Committed: feat(T005): Create TypeScript configuration
+
+## T006 - Create .env.example template
+- Updated .env.example with placeholder values (was containing actual credentials)
+- Template includes all required env vars: BOL_CLIENT_ID, BOL_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+- Comments in English explaining where to find credentials
+- Committed: feat(T006): Create .env.example template with placeholder values
+
+## T007 - Add npm scripts to package.json
+- Verified npm scripts already present in package.json (added during T002):
+  - "sync": "node dist/cli/sync.js" - runs the compiled sync CLI
+  - "build": "tsc" - compiles TypeScript to JavaScript
+  - "test": "vitest run" - runs tests with vitest
+  - "test:watch": "vitest" - runs tests in watch mode
+  - "typecheck": "tsc --noEmit" - type checks without emitting files
+  - "lint": "eslint src/" - lints source files with ESLint
+- Marked T007 as complete in tasks.md
+- Committed: feat(T007): Verify npm scripts in package.json
