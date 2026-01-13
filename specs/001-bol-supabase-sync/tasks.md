@@ -154,7 +154,7 @@
   - Step 2: Fetch and store orders (call bolApi.fetchAndStoreOrders)
   - Step 3: Fetch and store offers (call bolApi.fetchAndStoreOffers)
   - Handle token expiration mid-sync (re-authenticate if needed)
-- [ ] T027 [US4] Add error handling and summary output in `src/cli/sync.ts`:
+- [x] T027 [US4] Add error handling and summary output in `src/cli/sync.ts`:
   - Catch and log any fatal errors
   - Continue with remaining operations when one fails
   - Display summary: orders synced count, offers synced count, any errors
