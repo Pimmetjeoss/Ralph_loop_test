@@ -46,3 +46,295 @@
   - "lint": "eslint src/" - lints source files with ESLint
 - Marked T007 as complete in tasks.md
 - Committed: feat(T007): Verify npm scripts in package.json
+
+## T008 - Create environment config loader with validation
+- Created src/lib/config.ts with Config interface and ConfigError class
+- loadConfig() loads .env file and validates required env vars
+- Required env vars: BOL_CLIENT_ID, BOL_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+- URL format validation for SUPABASE_URL
+- getConfig() provides singleton with lazy loading and caching
+- resetConfig() for testing purposes
+- TypeScript compiles successfully
+- Committed: feat(T008): Create environment config loader with validation
+
+## T009 - Create structured logger utility
+- Created src/lib/logger.ts with structured JSON logging
+- LogLevel enum: DEBUG, INFO, WARN, ERROR (ordered by severity)
+- LogEntry interface for structured log output (timestamp, level, message, context)
+- Logger class with debug/info/warn/error methods
+- Configurable minimum log level and pretty printing
+- getLogger() provides singleton with environment-based defaults:
+  - LOG_LEVEL=debug enables debug logging
+  - NODE_ENV=production disables pretty printing
+- setLogger() and resetLogger() for testing purposes
+- createLogger() factory function for custom logger instances
+- TypeScript compiles successfully
+- Committed: feat(T009): Create structured logger utility
+
+## T010 - Create type exports barrel file
+- Created src/types/index.ts as barrel file for type exports
+- File structure ready to re-export from bol.ts when created (T011)
+- Usage pattern: import { AuthToken, BolOrder, BolOffer } from './types'
+- Committed: feat(T010): Create type exports barrel file
+
+## T011 - Create Bol.com API types
+- Created src/types/bol.ts with complete type definitions:
+  - Authentication: AuthToken, AuthTokenResponse
+  - Orders: Order, OrderItem, ShipmentDetails, BillingDetails, BolOrder (DB entity)
+  - Offers: Offer, BundlePrice, Stock, Fulfilment, BolOffer (DB entity)
+  - Errors: ProblemDetails, ProblemViolation (RFC 7807)
+  - Enums: TimeFrameType, FulfilmentMethod, DistributionParty, ConditionCategory
+- Added transformation helpers: transformOrderToDbEntity(), transformOfferToDbEntity()
+- Updated src/types/index.ts to re-export all types from bol.ts
+- TypeScript compiles successfully
+- Committed: feat(T011): Create Bol.com API types for orders, offers, and authentication
+
+## T012 - Create Supabase client initialization
+- Created src/services/supabase.ts with Supabase client setup
+- getSupabaseClient() provides lazy-initialized singleton
+- Uses service role key for server-side full database access
+- Client options: autoRefreshToken: false, persistSession: false
+- Debug logging on client initialization (logs URL only, not key)
+- resetSupabaseClient() for testing purposes
+- TypeScript compiles successfully
+- Committed: feat(T012): Create Supabase client initialization
+
+## T013 - Implement OAuth2 client credentials authentication
+- Created src/services/auth.ts with requestToken() function
+- POST to https://login.bol.com/token with Basic Auth header (base64-encoded client_id:client_secret)
+- Parses token response (access_token, expires_in)
+- Converts relative expires_in (seconds) to absolute expiresAt timestamp (milliseconds)
+- Returns normalized AuthToken with accessToken, expiresAt, and tokenType fields
+- Uses axios for HTTP requests, integrates with config and logger modules
+- TypeScript compiles successfully
+- Committed: feat(T013): Implement OAuth2 client credentials authentication
+
+## T014 - Add in-memory token caching with expiration check
+- Added cachedToken singleton for storing valid tokens in memory
+- Implemented isTokenValid() function with 60-second expiration buffer
+- Added getToken() function that returns cached token if valid, or requests new one
+- Added clearTokenCache() function for manual cache invalidation (useful for testing and 401 handling)
+- Token is considered valid if it expires more than EXPIRATION_BUFFER_MS (60s) from now
+- TypeScript compiles successfully
+- Committed: feat(T014): Add in-memory token caching with expiration check
+
+## T015 - Add single-flight pattern for concurrent token requests
+- Added pendingTokenRequest variable to track in-progress token requests
+- Modified getToken() to implement single-flight pattern:
+  - If token refresh is in progress, concurrent callers wait for the same promise
+  - Prevents multiple simultaneous API calls when multiple callers need a token
+- Uses Promise.finally() to clear pending request on completion (success or failure)
+- Updated clearTokenCache() to also clear pending request for test isolation
+- Updated JSDoc documentation to explain single-flight pattern
+- TypeScript compiles successfully
+- Committed: feat(T015): Add single-flight pattern for concurrent token requests
+
+## T016 - Add error handling for auth failures
+- Added AuthError class for typed authentication errors (statusCode, isRetryable)
+- Implemented error handling for 401/403 responses (invalid credentials):
+  - Throws immediately with clear error message
+  - Message guides user to check BOL_CLIENT_ID and BOL_CLIENT_SECRET
+- Implemented exponential backoff retry for 5xx server errors:
+  - Max 3 retries with delays: 1s, 2s, 4s (BASE_BACKOFF_MS * 2^attempt)
+  - Logs retry attempts with delay and remaining retries
+- Added retry logic for network errors (when statusCode is undefined)
+- All auth attempts are logged with attempt number, status code, and outcome
+- Refactored requestToken() to use internal attemptTokenRequest() helper
+- TypeScript compiles successfully
+- Committed: feat(T016): Add error handling for auth failures with exponential backoff
+
+## T017 - Create Bol.com API client base
+- Created src/services/bolApi.ts with Bol.com Retailer API client
+- Axios instance configured with base URL: https://api.bol.com/retailer-demo/
+- Headers set: Accept and Content-Type to application/vnd.retailer.v10+json
+- Request interceptor injects Bearer token from auth service (getToken())
+- Response interceptor logs responses and handles errors with ProblemDetails
+- BolApiError class for structured API error handling (statusCode, problemDetails)
+- getBolApiClient() provides singleton axios instance
+- resetBolApiClient() for testing purposes
+- TypeScript compiles successfully
+- Committed: feat(T017): Create Bol.com API client base with axios
+
+## T018 - Implement getOrder(orderId) method
+- Added getOrder(orderId) function to src/services/bolApi.ts
+- Calls GET /orders/{orderId} on Bol.com Retailer API
+- Returns typed GetOrderResult discriminated union:
+  - success: true with order data
+  - success: false, notFound: true for 404 responses
+  - success: false, notFound: false with BolApiError for other errors
+- Handles 404 gracefully without throwing
+- Wraps API errors in BolApiError with status code and problem details
+- Logs all fetch attempts and outcomes
+- TypeScript compiles successfully
+- Committed: feat(T018): Implement getOrder method for fetching orders by ID
+
+## T019 - Implement rate limit handling
+- Added rate limit handling to src/services/bolApi.ts for 429 responses
+- parseRetryAfter() function supports both delay-seconds and HTTP-date formats (RFC 7231)
+- withRateLimitHandling() wrapper function for automatic retry on 429:
+  - Configurable max retries (default: 3)
+  - Default retry delay when header missing: 1 second
+  - Maximum retry delay cap: 5 minutes (300,000ms)
+  - Logs rate limit events with attempt count, delay, and URL
+- Updated getOrder() to use withRateLimitHandling() wrapper
+- Added specific error handling for 429 after max retries exhausted
+- TypeScript compiles successfully
+- Committed: feat(T019): Implement rate limit handling for Bol.com API
+
+## T020 - Add upsert method for orders in Supabase service
+- Added upsertOrder(order) function to src/services/supabase.ts
+- Transforms API Order response to database BolOrder schema using transformOrderToDbEntity()
+- Uses Supabase upsert with onConflict: 'order_id' for idempotent upsert behavior
+- Returns the upserted BolOrder record
+- Logs debug info on upsert start, error details on failure, info on success
+- Throws Error with descriptive message on database errors
+- TypeScript compiles successfully
+- Committed: feat(T020): Add upsert method for orders in Supabase service
+
+## T021 - Implement fetchAndStoreOrders for batch order sync
+- Added fetchAndStoreOrders() function to src/services/bolApi.ts
+- Fetches all 6 test Order IDs from Bol.com Demo environment:
+  - 1042823870, 1043965710, 1042831430, 1043946570, A4K8290LP0, B3K8290LP0
+- Upserts each order to Supabase using upsertOrder()
+- Resilient error handling: continues on individual failures
+- Returns FetchAndStoreOrdersResult with detailed sync statistics:
+  - successCount, failureCount, notFoundCount, failures array
+- Logs sync progress (start, per-order, completion summary)
+- TypeScript compiles successfully
+- Committed: feat(T021): Implement fetchAndStoreOrders for batch order sync
+
+## T022 - Implement getOffer(offerId) method
+- Added getOffer(offerId) function to src/services/bolApi.ts
+- Calls GET /offers/{offerId} on Bol.com Retailer API
+- Returns typed GetOfferResult discriminated union:
+  - success: true with offer data
+  - success: false, notFound: true for 404 responses
+  - success: false, notFound: false with BolApiError for other errors
+- Handles 404 gracefully without throwing
+- Uses withRateLimitHandling() wrapper for automatic rate limit retry
+- Wraps API errors in BolApiError with status code and problem details
+- Logs all fetch attempts and outcomes
+- TypeScript compiles successfully
+- Committed: feat(T022): Implement getOffer method for fetching offers by ID
+
+## T023 - Add upsert method for offers in Supabase service
+- Added upsertOffer(offer) function to src/services/supabase.ts
+- Transforms API Offer response to database BolOffer schema using transformOfferToDbEntity()
+- Uses Supabase upsert with onConflict: 'offer_id' for idempotent upsert behavior
+- Returns the upserted BolOffer record
+- Logs debug info on upsert start, error details on failure, info on success
+- Throws Error with descriptive message on database errors
+- TypeScript compiles successfully
+- Committed: feat(T023): Add upsertOffer method for storing offers in Supabase
+
+## T024 - Implement fetchAndStoreOffers for batch offer sync
+- Added fetchAndStoreOffers() function to src/services/bolApi.ts
+- Added TEST_OFFER_IDS constant with demo offer ID: 13722de8-8182-d161-5422-4a0a1caab5c8
+- Fetches offer from Bol.com Demo API and upserts to Supabase using upsertOffer()
+- Resilient error handling: continues on individual failures
+- Returns FetchAndStoreOffersResult with detailed sync statistics:
+  - successCount, failureCount, notFoundCount, failures array
+- Logs sync progress (start, per-offer, completion summary)
+- TypeScript compiles successfully
+- Committed: feat(T024): Implement fetchAndStoreOffers for batch offer sync
+
+## T025 - Create CLI sync orchestrator
+- Created src/cli/sync.ts as main entry point for Bol.com to Supabase sync
+- Implemented parseArgs() for command-line argument parsing:
+  - --verbose, -v: Enable debug logging
+  - --help, -h: Show help message
+  - --orders-only: Sync only orders (skip offers)
+  - --offers-only: Sync only offers (skip orders)
+- Implemented showHelp() with usage documentation and environment variable list
+- Implemented initialize() function:
+  - Loads and validates environment configuration via loadConfig()
+  - Sets LOG_LEVEL=debug when verbose flag is set
+  - Returns configured logger instance
+- Implemented main() function as entry point:
+  - Parses args, shows help if requested, initializes config/logger
+  - Handles ConfigError with clear error message and exit code 1
+  - Scaffold for main sync flow ready for T026 implementation
+- Added shebang (#!/usr/bin/env node) for direct execution
+- TypeScript compiles successfully
+- Committed: feat(T025): Create CLI sync orchestrator with arg parsing and initialization
+
+## T026 - Implement main sync flow
+- Added imports for auth (getToken, clearTokenCache) and bolApi (fetchAndStoreOrders, fetchAndStoreOffers)
+- Created SyncResult interface with success flag, orders/offers results, and errors array
+- Implemented runSync() function that orchestrates the complete sync process:
+  - Step 1: Authenticate with Bol.com (validates credentials, caches token)
+  - Step 2: Fetch and store orders (unless --offers-only flag)
+  - Step 3: Fetch and store offers (unless --orders-only flag)
+- Token expiration handling: clears cache on 401 errors to allow re-authentication
+- Updated main() function:
+  - Calls runSync() with options and logger
+  - Displays summary with orders/offers counts (synced, failed, not found)
+  - Reports total errors count
+  - Exits with code 0 on success, 1 on errors
+- TypeScript compiles successfully
+- Committed: feat(T026): Implement main sync flow with auth, orders, and offers orchestration
+
+## T027 - Add error handling and summary output
+- Verified T027 was already implemented in T026 commit:
+  - Error handling: try/catch blocks for auth, orders, and offers operations
+  - Continuation logic: orders failure doesn't stop offers sync
+  - Summary output in main(): orders/offers counts (synced, failed, not found), total errors, success/failure status
+- Marked T027 as complete in tasks.md
+- Committed: feat(T027): Mark error handling and summary output task complete
+
+
+## T028 - Add executable shebang and verify npm run sync works
+- Verified shebang #!/usr/bin/env node present at line 1 of src/cli/sync.ts
+- Verified package.json "sync" script points to compiled output: "node dist/cli/sync.js"
+- Tested end-to-end execution with npm run build && npm run sync -- --help
+- Shebang is preserved in compiled dist/cli/sync.js output
+- Marked T028 as complete in tasks.md
+- Committed: feat(T028): Verify executable shebang and npm run sync works
+
+## T029 - Validate all environment variables documented in .env.example
+- Searched codebase for all process.env.* usages
+- Found 4 required vars: BOL_CLIENT_ID, BOL_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (already documented)
+- Found 2 optional vars: LOG_LEVEL (src/lib/logger.ts, src/cli/sync.ts), NODE_ENV (src/lib/logger.ts)
+- Updated .env.example to add OPTIONAL logging section with LOG_LEVEL and NODE_ENV
+- Added REQUIRED vs OPTIONAL labels to section headers for clarity
+- Marked T029 as complete in tasks.md
+- Committed: feat(T029): Validate env vars documented in .env.example
+
+## T030 - Ensure all API errors return structured RFC 7807 Problem format parsing
+- Added parseProblemDetails() function to validate and parse RFC 7807 format:
+  - Validates required fields: type (string), title (string), status (number)
+  - Validates optional fields: detail (string), violations (array of {name, reason})
+  - Returns undefined for non-conforming responses
+- Added createSyntheticProblemDetails() for responses without proper RFC 7807 format:
+  - Creates consistent Problem structure with type, title, status, detail
+  - Maps common HTTP status codes to human-readable titles
+- Updated response error interceptor:
+  - Parses error.response.data through parseProblemDetails()
+  - Creates synthetic problem details when parsing fails
+  - Attaches parsed problemDetails to error object for downstream handling
+- Updated getOrder() and getOffer() error handlers:
+  - Use properly parsed problemDetails from interceptor (not unsafe cast)
+  - Include problemDetails in 404 warning logs
+  - Use problem detail message when available
+- Updated non-axios error handling:
+  - Creates synthetic problem details for network errors
+  - Uses type 'https://api.bol.com/problems/network-error' for non-HTTP errors
+- TypeScript compiles successfully
+- Committed: feat(T030): Add RFC 7807 Problem Details parsing for API errors
+## T031 - Verify upsert idempotency
+- Created tests/integration/upsert-idempotency.test.ts with 5 comprehensive tests:
+  - should not create duplicate orders when sync runs twice
+  - should not create duplicate offers when sync runs twice
+  - should update synced_at timestamp on subsequent upserts
+  - should maintain unique constraint on order_id
+  - should maintain unique constraint on offer_id
+- Created vitest.config.ts for TypeScript test execution
+- Tests verify that:
+  - Record counts remain same after multiple syncs (no duplicates)
+  - synced_at timestamp updates on subsequent upserts (proper upsert behavior)
+  - Unique constraints on order_id and offer_id are enforced
+- All 5 tests pass, confirming idempotent upsert behavior
+- Implementation relies on Supabase .upsert() with onConflict: 'order_id'/'offer_id'
+- Marked T031 as complete in tasks.md
+- Committed: feat(T031): Verify upsert idempotency with integration tests
+
