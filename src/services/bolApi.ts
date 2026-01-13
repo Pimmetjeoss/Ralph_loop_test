@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { getToken } from './auth.js';
+import { upsertOrder } from './supabase.js';
 import { getLogger } from '../lib/logger.js';
 import type { ProblemDetails } from '../types/bol.js';
 
@@ -389,4 +390,121 @@ export async function getOrder(orderId: string): Promise<GetOrderResult> {
       error: unknownError,
     };
   }
+}
+
+/**
+ * Known test Order IDs from the Bol.com Demo environment.
+ * These are static IDs that return consistent demo data.
+ */
+export const TEST_ORDER_IDS = [
+  '1042823870',
+  '1043965710',
+  '1042831430',
+  '1043946570',
+  'A4K8290LP0',
+  'B3K8290LP0',
+] as const;
+
+/**
+ * Result type for fetchAndStoreOrders operation.
+ */
+export interface FetchAndStoreOrdersResult {
+  /** Number of orders successfully synced */
+  successCount: number;
+  /** Number of orders that failed to sync */
+  failureCount: number;
+  /** Number of orders that were not found (404) */
+  notFoundCount: number;
+  /** Details of failed orders */
+  failures: Array<{
+    orderId: string;
+    error: string;
+  }>;
+}
+
+/**
+ * Fetches all test orders from Bol.com Demo API and upserts them to Supabase.
+ *
+ * This function iterates through all known test Order IDs, fetches each order
+ * from the Bol.com API, and upserts it to the Supabase `bol_orders` table.
+ *
+ * Error handling:
+ * - Continues processing remaining orders if one fails
+ * - Logs failures for debugging
+ * - Returns summary with success/failure counts
+ *
+ * @returns FetchAndStoreOrdersResult with counts and failure details
+ *
+ * @example
+ * ```typescript
+ * const result = await fetchAndStoreOrders();
+ * console.log(`Synced ${result.successCount} orders`);
+ * if (result.failures.length > 0) {
+ *   console.error('Failed orders:', result.failures);
+ * }
+ * ```
+ */
+export async function fetchAndStoreOrders(): Promise<FetchAndStoreOrdersResult> {
+  const logger = getLogger();
+
+  const result: FetchAndStoreOrdersResult = {
+    successCount: 0,
+    failureCount: 0,
+    notFoundCount: 0,
+    failures: [],
+  };
+
+  logger.info('Starting orders sync', { orderCount: TEST_ORDER_IDS.length });
+
+  for (const orderId of TEST_ORDER_IDS) {
+    try {
+      // Fetch order from Bol.com API
+      const orderResult = await getOrder(orderId);
+
+      if (!orderResult.success) {
+        if (orderResult.notFound) {
+          // Order not found - log and continue
+          logger.warn('Order not found during sync, skipping', { orderId });
+          result.notFoundCount++;
+          continue;
+        }
+
+        // Other error - log failure and continue
+        const errorMessage = orderResult.error.message;
+        logger.error('Failed to fetch order during sync', {
+          orderId,
+          error: errorMessage,
+        });
+        result.failureCount++;
+        result.failures.push({ orderId, error: errorMessage });
+        continue;
+      }
+
+      // Upsert order to Supabase
+      await upsertOrder(orderResult.order);
+      result.successCount++;
+
+      logger.debug('Order synced successfully', { orderId });
+    } catch (error) {
+      // Catch any unexpected errors (e.g., Supabase upsert failures)
+      const errorMessage = error instanceof Error ? error.message : String(error);
+
+      logger.error('Unexpected error syncing order', {
+        orderId,
+        error: errorMessage,
+      });
+
+      result.failureCount++;
+      result.failures.push({ orderId, error: errorMessage });
+    }
+  }
+
+  logger.info('Orders sync completed', {
+    successCount: result.successCount,
+    failureCount: result.failureCount,
+    notFoundCount: result.notFoundCount,
+    total: TEST_ORDER_IDS.length,
+  });
+
+  return result;
 }

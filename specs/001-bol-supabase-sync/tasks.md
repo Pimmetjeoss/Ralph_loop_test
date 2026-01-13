@@ -101,7 +101,7 @@
   - `upsertOrder(order)` method
   - Transform API response to database schema (order_id, order_placed_at, order_items, etc.)
   - Use onConflict: 'order_id' for upsert behavior
-- [ ] T021 [US2] Implement `fetchAndStoreOrders()` in `src/services/bolApi.ts`:
+- [x] T021 [US2] Implement `fetchAndStoreOrders()` in `src/services/bolApi.ts`:
   - Fetch all test Order IDs (1042823870, 1043965710, 1042831430, 1043946570, A4K8290LP0, B3K8290LP0)
   - Upsert each order to Supabase
   - Continue on individual order errors, log failures
