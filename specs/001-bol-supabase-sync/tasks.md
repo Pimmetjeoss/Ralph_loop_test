@@ -89,7 +89,7 @@
   - Configure axios instance with base URL `https://api.bol.com/retailer-demo/`
   - Set required headers: Accept, Content-Type (application/vnd.retailer.v10+json)
   - Add Bearer token injection from auth service
-- [ ] T018 [US2] Implement `getOrder(orderId)` method in `src/services/bolApi.ts`:
+- [x] T018 [US2] Implement `getOrder(orderId)` method in `src/services/bolApi.ts`:
   - GET `/orders/{orderId}` endpoint
   - Parse response to Order type
   - Handle 404 (order not found) gracefully
