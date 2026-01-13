@@ -145,7 +145,7 @@
 
 ### Implementation for User Story 4
 
-- [ ] T025 [US4] Create CLI sync orchestrator in `src/cli/sync.ts`:
+- [x] T025 [US4] Create CLI sync orchestrator in `src/cli/sync.ts`:
   - Parse command-line arguments (if any)
   - Load environment configuration
   - Initialize logger
