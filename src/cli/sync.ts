@@ -13,6 +13,63 @@ import { getToken, clearTokenCache } from '../services/auth.js';
 import { fetchAndStoreOrders, fetchAndStoreOffers, FetchAndStoreOrdersResult, FetchAndStoreOffersResult } from '../services/bolApi.js';
 
 /**
+ * Tracks whether a shutdown has been requested via SIGINT/SIGTERM.
+ * Used to allow in-progress operations to complete gracefully before exiting.
+ */
+let shutdownRequested = false;
+
+/**
+ * Returns whether a graceful shutdown has been requested.
+ * @returns true if SIGINT or SIGTERM has been received
+ */
+export function isShutdownRequested(): boolean {
+  return shutdownRequested;
+}
+
+/**
+ * Resets the shutdown state (primarily for testing purposes).
+ */
+export function resetShutdownState(): void {
+  shutdownRequested = false;
+}
+
+/**
+ * Sets up graceful shutdown handlers for SIGINT and SIGTERM.
+ * When a signal is received:
+ * 1. Sets the shutdownRequested flag
+ * 2. Logs the shutdown request
+ * 3. If called twice, forces immediate exit
+ *
+ * @param logger - Logger instance for output
+ */
+export function setupShutdownHandlers(logger: Logger): void {
+  let forceExitOnSecondSignal = false;
+
+  const handleShutdown = (signal: string) => {
+    if (shutdownRequested) {
+      // Second signal - force exit immediately
+      if (forceExitOnSecondSignal) {
+        logger.warn(`Received ${signal} again, forcing immediate exit`);
+        process.exit(130); // 128 + 2 (SIGINT) standard exit code
+      }
+      forceExitOnSecondSignal = true;
+      logger.warn(`Received ${signal}, press Ctrl+C again to force exit`);
+      return;
+    }
+
+    shutdownRequested = true;
+    logger.info(`Received ${signal}, initiating graceful shutdown...`);
+    logger.info('Waiting for current operation to complete. Press Ctrl+C again to force exit.');
+  };
+
+  // Handle SIGINT (Ctrl+C)
+  process.on('SIGINT', () => handleShutdown('SIGINT'));
+
+  // Handle SIGTERM (kill command, container orchestration)
+  process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+}
+
+/**
  * Command-line arguments parsed from process.argv.
  */
 export interface SyncOptions {
@@ -182,6 +239,13 @@ export async function runSync(options: SyncOptions, logger: Logger): Promise<Syn
     return result;
   }
 
+  // Check for shutdown before starting orders sync
+  if (shutdownRequested) {
+    logger.info('Shutdown requested, skipping orders sync');
+    result.errors.push('Sync interrupted by shutdown signal');
+    return result;
+  }
+
   // Step 2: Fetch and store orders (unless offersOnly)
   if (!options.offersOnly) {
     logger.info('Step 2: Syncing orders...');
@@ -210,6 +274,13 @@ export async function runSync(options: SyncOptions, logger: Logger): Promise<Syn
     }
   } else {
     logger.info('Step 2: Skipping orders sync (--offers-only flag)');
+  }
+
+  // Check for shutdown before starting offers sync
+  if (shutdownRequested) {
+    logger.info('Shutdown requested, skipping offers sync');
+    result.errors.push('Sync interrupted by shutdown signal');
+    return result;
   }
 
   // Step 3: Fetch and store offers (unless ordersOnly)
@@ -268,6 +339,9 @@ export async function main(): Promise<void> {
     // Initialize configuration and logger
     const logger = initialize(options);
 
+    // Set up graceful shutdown handlers
+    setupShutdownHandlers(logger);
+
     logger.info('Starting sync process');
 
     // Run the main sync flow
@@ -286,7 +360,12 @@ export async function main(): Promise<void> {
       logger.warn(`Total errors: ${result.errors.length}`);
     }
 
-    logger.info(`Sync ${result.success ? 'completed successfully' : 'completed with errors'}`);
+    if (shutdownRequested) {
+      logger.info('Sync interrupted by shutdown signal');
+      process.exit(130); // 128 + 2 (SIGINT) standard exit code for interrupted
+    } else {
+      logger.info(`Sync ${result.success ? 'completed successfully' : 'completed with errors'}`);
+    }
 
     // Exit with appropriate code
     process.exit(result.success ? 0 : 1);

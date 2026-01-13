@@ -175,7 +175,7 @@
 - [x] T030 [P] Ensure all API errors return structured RFC 7807 Problem format parsing in `src/services/bolApi.ts`
 - [x] T031 Verify upsert idempotency: running sync twice does not create duplicates
 - [x] T032 Run quickstart.md validation - verify documented steps work correctly
-- [ ] T033 Add graceful shutdown handling for SIGINT/SIGTERM in `src/cli/sync.ts`
+- [x] T033 Add graceful shutdown handling for SIGINT/SIGTERM in `src/cli/sync.ts`
 
 ---
 
