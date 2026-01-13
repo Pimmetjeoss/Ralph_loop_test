@@ -24,7 +24,7 @@
 **Purpose**: Initialize TypeScript project with required dependencies and configuration
 
 - [x] T001 Create project directory structure per plan.md (`src/types/`, `src/services/`, `src/cli/`, `src/lib/`, `tests/`)
-- [ ] T002 Initialize npm project with `package.json` (name: "bol-supabase-sync", type: "module")
+- [x] T002 Initialize npm project with `package.json` (name: "bol-supabase-sync", type: "module")
 - [ ] T003 [P] Install production dependencies: `@supabase/supabase-js`, `axios`, `dotenv`
 - [ ] T004 [P] Install dev dependencies: `typescript`, `vitest`, `@types/node`
 - [ ] T005 [P] Create `tsconfig.json` with strict mode, ES2022 target, Node16 module resolution

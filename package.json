@@ -1,0 +1,27 @@
+{
+  "name": "bol-supabase-sync",
+  "version": "1.0.0",
+  "description": "Synchronizes Orders and Offers from Bol.com Retailer API to Supabase",
+  "type": "module",
+  "main": "dist/cli/sync.js",
+  "scripts": {
+    "sync": "node dist/cli/sync.js",
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/"
+  },
+  "keywords": [
+    "bol.com",
+    "supabase",
+    "sync",
+    "orders",
+    "offers"
+  ],
+  "author": "",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
