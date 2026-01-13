@@ -61,7 +61,7 @@
   - POST to `https://login.bol.com/token` with Basic Auth header
   - Parse token response (access_token, expires_in)
   - Convert expires_in to absolute expiresAt timestamp
-- [ ] T014 [US1] Add in-memory token caching with expiration check in `src/services/auth.ts`:
+- [x] T014 [US1] Add in-memory token caching with expiration check in `src/services/auth.ts`:
   - Cache token in singleton
   - Check if cached token is valid (not expired with 60s buffer)
   - Reuse valid token, request new only when expired

@@ -9,6 +9,31 @@ import type { AuthToken, AuthTokenResponse } from '../types/bol.js';
 const TOKEN_URL = 'https://login.bol.com/token';
 
 /**
+ * Buffer time (in milliseconds) before expiration to consider token invalid.
+ * This prevents using a token that might expire during a request.
+ */
+const EXPIRATION_BUFFER_MS = 60 * 1000; // 60 seconds
+
+/**
+ * Cached token singleton - stores the current valid token in memory.
+ */
+let cachedToken: AuthToken | null = null;
+
+/**
+ * Checks if a token is valid (not expired with buffer).
+ *
+ * @param token - The token to check
+ * @returns true if token is valid and not expiring soon
+ */
+function isTokenValid(token: AuthToken | null): boolean {
+  if (!token) {
+    return false;
+  }
+  // Token is valid if it expires more than EXPIRATION_BUFFER_MS from now
+  return token.expiresAt > Date.now() + EXPIRATION_BUFFER_MS;
+}
+
+/**
  * Requests a new access token from Bol.com using OAuth2 client credentials.
  *
  * Makes a POST request to the token endpoint with Basic Auth credentials
@@ -59,4 +84,49 @@ export async function requestToken(): Promise<AuthToken> {
   });
 
   return token;
+}
+
+/**
+ * Gets a valid access token, using cached token if available and valid.
+ *
+ * This function implements in-memory token caching with expiration check:
+ * - Returns cached token if it exists and won't expire within 60 seconds
+ * - Requests a new token if cache is empty or token is expiring soon
+ * - Caches the new token for future calls
+ *
+ * @throws {Error} If authentication fails
+ * @returns AuthToken with accessToken, expiresAt, and tokenType
+ */
+export async function getToken(): Promise<AuthToken> {
+  const logger = getLogger();
+
+  // Check if cached token is still valid
+  if (isTokenValid(cachedToken)) {
+    logger.debug('Using cached access token', {
+      expiresAt: new Date(cachedToken!.expiresAt).toISOString(),
+      remainingMs: cachedToken!.expiresAt - Date.now(),
+    });
+    return cachedToken!;
+  }
+
+  // Token is missing or expired, request a new one
+  logger.debug('Cached token invalid or missing, requesting new token');
+  const newToken = await requestToken();
+
+  // Cache the new token
+  cachedToken = newToken;
+
+  return newToken;
+}
+
+/**
+ * Clears the cached token.
+ *
+ * Useful for testing or when token needs to be invalidated manually
+ * (e.g., after receiving a 401 response indicating token is invalid).
+ */
+export function clearTokenCache(): void {
+  const logger = getLogger();
+  logger.debug('Clearing cached access token');
+  cachedToken = null;
 }
