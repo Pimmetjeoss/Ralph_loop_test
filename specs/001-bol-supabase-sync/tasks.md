@@ -158,7 +158,7 @@
   - Catch and log any fatal errors
   - Continue with remaining operations when one fails
   - Display summary: orders synced count, offers synced count, any errors
-- [ ] T028 [US4] Add executable shebang and verify `npm run sync` works in `src/cli/sync.ts`:
+- [x] T028 [US4] Add executable shebang and verify `npm run sync` works in `src/cli/sync.ts`:
   - Add `#!/usr/bin/env node` shebang
   - Ensure package.json "sync" script points to compiled output
   - Test end-to-end execution
