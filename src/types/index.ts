@@ -5,5 +5,5 @@
  * Usage: import { AuthToken, BolOrder, BolOffer } from './types';
  */
 
-// Bol.com API types will be exported here when bol.ts is created (T011)
-// export * from './bol';
+// Bol.com API types
+export * from './bol.js';
