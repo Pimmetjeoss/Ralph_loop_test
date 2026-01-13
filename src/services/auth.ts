@@ -20,6 +20,13 @@ const EXPIRATION_BUFFER_MS = 60 * 1000; // 60 seconds
 let cachedToken: AuthToken | null = null;
 
 /**
+ * Single-flight pattern: stores the pending token request promise.
+ * When a token refresh is in progress, concurrent callers will wait
+ * for this same promise instead of making duplicate requests.
+ */
+let pendingTokenRequest: Promise<AuthToken> | null = null;
+
+/**
  * Checks if a token is valid (not expired with buffer).
  *
  * @param token - The token to check
@@ -89,10 +96,15 @@ export async function requestToken(): Promise<AuthToken> {
 /**
  * Gets a valid access token, using cached token if available and valid.
  *
- * This function implements in-memory token caching with expiration check:
+ * This function implements in-memory token caching with expiration check
+ * and single-flight pattern for concurrent requests:
  * - Returns cached token if it exists and won't expire within 60 seconds
+ * - If a token refresh is already in progress, waits for that request
  * - Requests a new token if cache is empty or token is expiring soon
  * - Caches the new token for future calls
+ *
+ * The single-flight pattern prevents multiple simultaneous API calls
+ * when several parts of the application need a token at the same time.
  *
  * @throws {Error} If authentication fails
  * @returns AuthToken with accessToken, expiresAt, and tokenType
@@ -109,18 +121,32 @@ export async function getToken(): Promise<AuthToken> {
     return cachedToken!;
   }
 
+  // Single-flight pattern: if a request is already in progress, wait for it
+  if (pendingTokenRequest) {
+    logger.debug('Token refresh already in progress, waiting for existing request');
+    return pendingTokenRequest;
+  }
+
   // Token is missing or expired, request a new one
   logger.debug('Cached token invalid or missing, requesting new token');
-  const newToken = await requestToken();
 
-  // Cache the new token
-  cachedToken = newToken;
+  // Create the pending request promise and store it for concurrent callers
+  pendingTokenRequest = requestToken()
+    .then((newToken) => {
+      // Cache the new token
+      cachedToken = newToken;
+      return newToken;
+    })
+    .finally(() => {
+      // Always clear the pending request when done (success or failure)
+      pendingTokenRequest = null;
+    });
 
-  return newToken;
+  return pendingTokenRequest;
 }
 
 /**
- * Clears the cached token.
+ * Clears the cached token and any pending request.
  *
  * Useful for testing or when token needs to be invalidated manually
  * (e.g., after receiving a 401 response indicating token is invalid).
@@ -129,4 +155,5 @@ export function clearTokenCache(): void {
   const logger = getLogger();
   logger.debug('Clearing cached access token');
   cachedToken = null;
+  pendingTokenRequest = null;
 }
