@@ -39,7 +39,7 @@
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T008 Create environment config loader with validation in `src/lib/config.ts`
+- [x] T008 Create environment config loader with validation in `src/lib/config.ts`
 - [ ] T009 [P] Create structured logger utility in `src/lib/logger.ts`
 - [ ] T010 [P] Create type exports barrel file in `src/types/index.ts`
 - [ ] T011 Create Bol.com API types (AuthToken, Order, OrderItem, Offer, BundlePrice, Stock, etc.) in `src/types/bol.ts`
