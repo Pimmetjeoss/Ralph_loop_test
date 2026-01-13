@@ -195,7 +195,7 @@
   - Test resetConfig() clears cached config
   - Mock process.env for isolated testing
 
-- [ ] T035 [P] Create unit tests for logger module in `tests/unit/logger.test.ts`:
+- [x] T035 [P] Create unit tests for logger module in `tests/unit/logger.test.ts`:
   - Test LogLevel enum ordering (DEBUG < INFO < WARN < ERROR)
   - Test Logger filters messages below minLevel
   - Test Logger outputs JSON format with timestamp, level, message
