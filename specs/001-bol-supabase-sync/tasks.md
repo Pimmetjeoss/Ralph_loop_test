@@ -123,7 +123,7 @@
   - GET `/offers/{offerId}` endpoint
   - Parse response to Offer type
   - Handle 404 (offer not found) gracefully
-- [ ] T023 [US3] Add upsert method for offers in `src/services/supabase.ts`:
+- [x] T023 [US3] Add upsert method for offers in `src/services/supabase.ts`:
   - `upsertOffer(offer)` method
   - Transform API response to database schema (offer_id, ean, bundle_prices, stock, etc.)
   - Use onConflict: 'offer_id' for upsert behavior
