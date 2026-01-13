@@ -97,7 +97,7 @@
   - Detect 429 status and parse Retry-After header
   - Wait and retry after specified duration
   - Log rate limit events
-- [ ] T020 [US2] Add upsert method for orders in `src/services/supabase.ts`:
+- [x] T020 [US2] Add upsert method for orders in `src/services/supabase.ts`:
   - `upsertOrder(order)` method
   - Transform API response to database schema (order_id, order_placed_at, order_items, etc.)
   - Use onConflict: 'order_id' for upsert behavior

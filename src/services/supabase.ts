@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getConfig } from '../lib/config.js';
 import { getLogger } from '../lib/logger.js';
+import { Order, BolOrder, transformOrderToDbEntity } from '../types/bol.js';
 
 /**
  * Supabase client singleton instance.
@@ -44,4 +45,42 @@ export function getSupabaseClient(): SupabaseClient {
  */
 export function resetSupabaseClient(): void {
   supabaseClient = null;
+}
+
+/**
+ * Upserts an order to the bol_orders table.
+ * Transforms the API response to database schema and uses
+ * order_id as the conflict resolution key.
+ *
+ * @param order - The order from Bol.com API
+ * @returns The upserted order record
+ * @throws Error if the upsert operation fails
+ */
+export async function upsertOrder(order: Order): Promise<BolOrder> {
+  const client = getSupabaseClient();
+  const logger = getLogger();
+
+  // Transform API response to database schema
+  const dbOrder = transformOrderToDbEntity(order, order as unknown as Record<string, unknown>);
+
+  logger.debug('Upserting order', { orderId: dbOrder.order_id });
+
+  const { data, error } = await client
+    .from('bol_orders')
+    .upsert(dbOrder, { onConflict: 'order_id' })
+    .select()
+    .single();
+
+  if (error) {
+    logger.error('Failed to upsert order', {
+      orderId: dbOrder.order_id,
+      error: error.message,
+      code: error.code,
+    });
+    throw new Error(`Failed to upsert order ${dbOrder.order_id}: ${error.message}`);
+  }
+
+  logger.info('Order upserted successfully', { orderId: dbOrder.order_id });
+
+  return data as BolOrder;
 }
