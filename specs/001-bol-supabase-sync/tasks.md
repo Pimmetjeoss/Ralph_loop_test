@@ -149,7 +149,7 @@
   - Parse command-line arguments (if any)
   - Load environment configuration
   - Initialize logger
-- [ ] T026 [US4] Implement main sync flow in `src/cli/sync.ts`:
+- [x] T026 [US4] Implement main sync flow in `src/cli/sync.ts`:
   - Step 1: Authenticate with Bol.com (call auth service)
   - Step 2: Fetch and store orders (call bolApi.fetchAndStoreOrders)
   - Step 3: Fetch and store offers (call bolApi.fetchAndStoreOffers)

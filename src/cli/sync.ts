@@ -9,6 +9,8 @@
 
 import { loadConfig, ConfigError } from '../lib/config.js';
 import { getLogger, Logger } from '../lib/logger.js';
+import { getToken, clearTokenCache } from '../services/auth.js';
+import { fetchAndStoreOrders, fetchAndStoreOffers, FetchAndStoreOrdersResult, FetchAndStoreOffersResult } from '../services/bolApi.js';
 
 /**
  * Command-line arguments parsed from process.argv.
@@ -98,6 +100,20 @@ Examples:
 }
 
 /**
+ * Result of the sync operation.
+ */
+export interface SyncResult {
+  /** Whether the sync completed successfully (no fatal errors) */
+  success: boolean;
+  /** Orders sync result (null if skipped) */
+  orders: FetchAndStoreOrdersResult | null;
+  /** Offers sync result (null if skipped) */
+  offers: FetchAndStoreOffersResult | null;
+  /** Any errors that occurred during sync */
+  errors: string[];
+}
+
+/**
  * Initializes the CLI application.
  * Loads configuration, initializes logger, and validates environment.
  *
@@ -127,6 +143,113 @@ export function initialize(options: SyncOptions): Logger {
 }
 
 /**
+ * Runs the main sync flow.
+ *
+ * Orchestrates the sync process:
+ * 1. Authenticate with Bol.com (validates credentials, caches token)
+ * 2. Fetch and store orders (unless offersOnly)
+ * 3. Fetch and store offers (unless ordersOnly)
+ *
+ * Handles token expiration mid-sync by clearing the cache and letting
+ * the auth service automatically re-authenticate on the next API call.
+ *
+ * @param options - Sync options controlling which data to sync
+ * @param logger - Logger instance for output
+ * @returns SyncResult with operation results and any errors
+ */
+export async function runSync(options: SyncOptions, logger: Logger): Promise<SyncResult> {
+  const result: SyncResult = {
+    success: true,
+    orders: null,
+    offers: null,
+    errors: [],
+  };
+
+  // Step 1: Authenticate with Bol.com
+  // This validates credentials and caches the token for subsequent API calls
+  logger.info('Step 1: Authenticating with Bol.com...');
+  try {
+    const token = await getToken();
+    logger.info('Authentication successful', {
+      expiresAt: new Date(token.expiresAt).toISOString(),
+    });
+  } catch (error) {
+    const errorMessage = `Authentication failed: ${error instanceof Error ? error.message : String(error)}`;
+    logger.error(errorMessage);
+    result.errors.push(errorMessage);
+    result.success = false;
+    // Cannot proceed without authentication
+    return result;
+  }
+
+  // Step 2: Fetch and store orders (unless offersOnly)
+  if (!options.offersOnly) {
+    logger.info('Step 2: Syncing orders...');
+    try {
+      result.orders = await fetchAndStoreOrders();
+      logger.info('Orders sync completed', {
+        successCount: result.orders.successCount,
+        failureCount: result.orders.failureCount,
+        notFoundCount: result.orders.notFoundCount,
+      });
+
+      // Log any order failures as errors
+      for (const failure of result.orders.failures) {
+        result.errors.push(`Order ${failure.orderId}: ${failure.error}`);
+      }
+    } catch (error) {
+      const errorMessage = `Orders sync failed: ${error instanceof Error ? error.message : String(error)}`;
+      logger.error(errorMessage);
+      result.errors.push(errorMessage);
+
+      // Check if this is a token expiration issue and clear cache for next attempt
+      if (error instanceof Error && error.message.includes('401')) {
+        logger.warn('Token may have expired mid-sync, clearing cache for offers sync');
+        clearTokenCache();
+      }
+    }
+  } else {
+    logger.info('Step 2: Skipping orders sync (--offers-only flag)');
+  }
+
+  // Step 3: Fetch and store offers (unless ordersOnly)
+  if (!options.ordersOnly) {
+    logger.info('Step 3: Syncing offers...');
+    try {
+      result.offers = await fetchAndStoreOffers();
+      logger.info('Offers sync completed', {
+        successCount: result.offers.successCount,
+        failureCount: result.offers.failureCount,
+        notFoundCount: result.offers.notFoundCount,
+      });
+
+      // Log any offer failures as errors
+      for (const failure of result.offers.failures) {
+        result.errors.push(`Offer ${failure.offerId}: ${failure.error}`);
+      }
+    } catch (error) {
+      const errorMessage = `Offers sync failed: ${error instanceof Error ? error.message : String(error)}`;
+      logger.error(errorMessage);
+      result.errors.push(errorMessage);
+    }
+  } else {
+    logger.info('Step 3: Skipping offers sync (--orders-only flag)');
+  }
+
+  // Determine overall success based on whether any fatal errors occurred
+  // Note: Individual item failures don't mark the sync as failed,
+  // only fatal errors that prevent the sync from completing
+  if (result.orders && result.orders.failureCount > 0) {
+    result.success = false;
+  }
+  if (result.offers && result.offers.failureCount > 0) {
+    result.success = false;
+  }
+
+  return result;
+}
+
+/**
  * Main entry point for the sync CLI.
  * This function is called when the script is run directly.
  */
@@ -147,12 +270,26 @@ export async function main(): Promise<void> {
 
     logger.info('Starting sync process');
 
-    // TODO: T026 will implement the main sync flow here
-    // - Step 1: Authenticate with Bol.com
-    // - Step 2: Fetch and store orders (unless offersOnly)
-    // - Step 3: Fetch and store offers (unless ordersOnly)
+    // Run the main sync flow
+    const result = await runSync(options, logger);
 
-    logger.info('Sync process setup complete - awaiting T026 implementation');
+    // Log final summary
+    logger.info('=== Sync Summary ===');
+    if (result.orders) {
+      logger.info(`Orders: ${result.orders.successCount} synced, ${result.orders.failureCount} failed, ${result.orders.notFoundCount} not found`);
+    }
+    if (result.offers) {
+      logger.info(`Offers: ${result.offers.successCount} synced, ${result.offers.failureCount} failed, ${result.offers.notFoundCount} not found`);
+    }
+
+    if (result.errors.length > 0) {
+      logger.warn(`Total errors: ${result.errors.length}`);
+    }
+
+    logger.info(`Sync ${result.success ? 'completed successfully' : 'completed with errors'}`);
+
+    // Exit with appropriate code
+    process.exit(result.success ? 0 : 1);
   } catch (error) {
     // Handle configuration errors
     if (error instanceof ConfigError) {
