@@ -57,7 +57,7 @@
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Implement OAuth2 client credentials authentication in `src/services/auth.ts`:
+- [x] T013 [US1] Implement OAuth2 client credentials authentication in `src/services/auth.ts`:
   - POST to `https://login.bol.com/token` with Basic Auth header
   - Parse token response (access_token, expires_in)
   - Convert expires_in to absolute expiresAt timestamp
