@@ -85,7 +85,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] Create Bol.com API client base in `src/services/bolApi.ts`:
+- [x] T017 [US2] Create Bol.com API client base in `src/services/bolApi.ts`:
   - Configure axios instance with base URL `https://api.bol.com/retailer-demo/`
   - Set required headers: Accept, Content-Type (application/vnd.retailer.v10+json)
   - Add Bearer token injection from auth service
