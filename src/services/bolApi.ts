@@ -444,6 +444,134 @@ export interface FetchAndStoreOrdersResult {
  * }
  * ```
  */
+/**
+ * Result type for getOffer operation.
+ * Null indicates offer not found (404).
+ */
+export type GetOfferResult = {
+  success: true;
+  offer: import('../types/bol.js').Offer;
+} | {
+  success: false;
+  notFound: true;
+} | {
+  success: false;
+  notFound: false;
+  error: BolApiError;
+};
+
+/**
+ * Fetches a single offer by its ID from the Bol.com Retailer API.
+ *
+ * @param offerId - The unique identifier of the offer to fetch (UUID format)
+ * @returns GetOfferResult - Success with offer data, or failure with notFound flag or error
+ *
+ * @example
+ * ```typescript
+ * const result = await getOffer('13722de8-8182-d161-5422-4a0a1caab5c8');
+ * if (result.success) {
+ *   console.log('Offer:', result.offer);
+ * } else if (result.notFound) {
+ *   console.log('Offer not found');
+ * } else {
+ *   console.error('Error:', result.error);
+ * }
+ * ```
+ */
+export async function getOffer(offerId: string): Promise<GetOfferResult> {
+  const logger = getLogger();
+  const client = getBolApiClient();
+
+  logger.info('Fetching offer from Bol.com API', { offerId });
+
+  try {
+    // Use rate limit handling wrapper for the API call
+    const response = await withRateLimitHandling(
+      () => client.get<import('../types/bol.js').Offer>(`/offers/${offerId}`)
+    );
+
+    logger.info('Successfully fetched offer', { offerId });
+
+    return {
+      success: true,
+      offer: response.data,
+    };
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      const statusCode = error.response?.status;
+      const problemDetails = error.response?.data as ProblemDetails | undefined;
+
+      // Handle 404 - offer not found
+      if (statusCode === 404) {
+        logger.warn('Offer not found', { offerId });
+        return {
+          success: false,
+          notFound: true,
+        };
+      }
+
+      // Handle 429 - rate limit exceeded (after max retries exhausted)
+      if (statusCode === 429) {
+        const apiError = new BolApiError(
+          `Rate limit exceeded for offer ${offerId} after max retries`,
+          statusCode,
+          problemDetails
+        );
+
+        logger.error('Rate limit exceeded after max retries', {
+          offerId,
+          statusCode,
+          problemDetails,
+        });
+
+        return {
+          success: false,
+          notFound: false,
+          error: apiError,
+        };
+      }
+
+      // Other API errors
+      const apiError = new BolApiError(
+        `Failed to fetch offer ${offerId}: ${error.message}`,
+        statusCode,
+        problemDetails
+      );
+
+      logger.error('Failed to fetch offer', {
+        offerId,
+        statusCode,
+        error: error.message,
+        problemDetails,
+      });
+
+      return {
+        success: false,
+        notFound: false,
+        error: apiError,
+      };
+    }
+
+    // Non-axios errors (network issues, etc.)
+    const unknownError = new BolApiError(
+      `Unexpected error fetching offer ${offerId}: ${error instanceof Error ? error.message : String(error)}`,
+      undefined,
+      undefined
+    );
+
+    logger.error('Unexpected error fetching offer', {
+      offerId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+
+    return {
+      success: false,
+      notFound: false,
+      error: unknownError,
+    };
+  }
+}
+
 export async function fetchAndStoreOrders(): Promise<FetchAndStoreOrdersResult> {
   const logger = getLogger();
 

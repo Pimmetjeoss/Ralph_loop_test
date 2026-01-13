@@ -119,7 +119,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] Implement `getOffer(offerId)` method in `src/services/bolApi.ts`:
+- [x] T022 [US3] Implement `getOffer(offerId)` method in `src/services/bolApi.ts`:
   - GET `/offers/{offerId}` endpoint
   - Parse response to Offer type
   - Handle 404 (offer not found) gracefully
