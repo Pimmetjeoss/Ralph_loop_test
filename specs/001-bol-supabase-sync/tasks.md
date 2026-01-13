@@ -68,7 +68,7 @@
 - [x] T015 [US1] Add single-flight pattern for concurrent token requests in `src/services/auth.ts`:
   - Prevent multiple simultaneous refresh requests
   - Queue concurrent callers to wait for single refresh
-- [ ] T016 [US1] Add error handling for auth failures in `src/services/auth.ts`:
+- [x] T016 [US1] Add error handling for auth failures in `src/services/auth.ts`:
   - Handle 401/403 (invalid credentials) - halt with clear error
   - Handle 5xx with exponential backoff (max 3 retries)
   - Log all auth attempts
