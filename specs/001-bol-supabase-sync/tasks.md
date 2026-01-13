@@ -27,7 +27,7 @@
 - [x] T002 Initialize npm project with `package.json` (name: "bol-supabase-sync", type: "module")
 - [x] T003 [P] Install production dependencies: `@supabase/supabase-js`, `axios`, `dotenv`
 - [x] T004 [P] Install dev dependencies: `typescript`, `vitest`, `@types/node`
-- [ ] T005 [P] Create `tsconfig.json` with strict mode, ES2022 target, Node16 module resolution
+- [x] T005 [P] Create `tsconfig.json` with strict mode, ES2022 target, Node16 module resolution
 - [ ] T006 [P] Create `.env.example` template with required env vars (BOL_CLIENT_ID, BOL_CLIENT_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 - [ ] T007 Add npm scripts to `package.json`: "sync", "build", "test", "typecheck", "lint"
 
