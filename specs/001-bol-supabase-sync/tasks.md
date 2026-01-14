@@ -217,7 +217,7 @@
   - Test clearTokenCache() resets cache and pending request
   - Mock axios for isolated testing
 
-- [ ] T037 [P] Create unit tests for bolApi module in `tests/unit/bolApi.test.ts`:
+- [x] T037 [P] Create unit tests for bolApi module in `tests/unit/bolApi.test.ts`:
   - Test parseRetryAfter() with numeric seconds value
   - Test parseRetryAfter() with HTTP-date format
   - Test parseRetryAfter() returns default for missing/invalid header
