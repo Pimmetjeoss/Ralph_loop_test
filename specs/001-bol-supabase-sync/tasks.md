@@ -254,7 +254,7 @@
 
 ### ESLint Configuration Enhancement
 
-- [ ] T040 Enhance ESLint configuration in `eslint.config.js`:
+- [x] T040 Enhance ESLint configuration in `eslint.config.js`:
   - Add linting for test files (`tests/**/*.ts`)
   - Enable `@typescript-eslint/explicit-function-return-type` for src files (warn)
   - Add `no-console` rule with exceptions for logger module

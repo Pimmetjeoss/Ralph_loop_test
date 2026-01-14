@@ -45,7 +45,7 @@ export function resetShutdownState(): void {
 export function setupShutdownHandlers(logger: Logger): void {
   let forceExitOnSecondSignal = false;
 
-  const handleShutdown = (signal: string) => {
+  const handleShutdown = (signal: string): void => {
     if (shutdownRequested) {
       // Second signal - force exit immediately
       if (forceExitOnSecondSignal) {
@@ -386,4 +386,4 @@ export async function main(): Promise<void> {
 }
 
 // Run main when this module is executed directly
-main();
+void main();

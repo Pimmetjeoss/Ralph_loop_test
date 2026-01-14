@@ -165,7 +165,7 @@ describe('sync module', () => {
     let mockLogger: Logger;
     let sigintListeners: Array<() => void>;
     let sigtermListeners: Array<() => void>;
-    let originalProcessOn: typeof process.on;
+    let _originalProcessOn: typeof process.on;
 
     beforeEach(() => {
       // Reset shutdown state
@@ -184,7 +184,7 @@ describe('sync module', () => {
       sigtermListeners = [];
 
       // Mock process.on to capture listeners
-      originalProcessOn = process.on;
+      _originalProcessOn = process.on;
       vi.spyOn(process, 'on').mockImplementation((event: string, listener: () => void) => {
         if (event === 'SIGINT') {
           sigintListeners.push(listener);

@@ -421,9 +421,9 @@ describe('logger module', () => {
 
   describe('resetLogger()', () => {
     it('should allow environment variables to be re-read after reset', () => {
-      // First logger with default settings
+      // First logger with default settings (triggers caching)
       delete process.env.LOG_LEVEL;
-      const logger1 = getLogger();
+      const _logger1 = getLogger();
 
       // Reset and change env
       resetLogger();

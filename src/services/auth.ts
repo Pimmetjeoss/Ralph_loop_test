@@ -182,7 +182,7 @@ export async function requestToken(): Promise<AuthToken> {
       }
 
       // Handle 5xx - server errors (retryable)
-      if (statusCode && statusCode >= 500) {
+      if (statusCode !== undefined && statusCode >= 500) {
         lastError = new AuthError(
           `Server error from Bol.com auth service: ${statusCode}`,
           statusCode,
