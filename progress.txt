@@ -338,3 +338,234 @@
 - Marked T031 as complete in tasks.md
 - Committed: feat(T031): Verify upsert idempotency with integration tests
 
+T032: Validated quickstart.md - verified npm install, sync, test, typecheck, lint commands all work. Added eslint + @typescript-eslint packages and eslint.config.js to enable the lint command.
+
+## T033 - Add graceful shutdown handling for SIGINT/SIGTERM
+- Added shutdown handling to src/cli/sync.ts:
+  - shutdownRequested flag tracks if shutdown signal received
+  - isShutdownRequested() and resetShutdownState() for testing
+  - setupShutdownHandlers(logger) registers SIGINT and SIGTERM handlers
+- Graceful behavior:
+  - First signal sets flag and logs message, allows current operation to complete
+  - Second signal forces immediate exit with code 130 (128 + SIGINT)
+- Added shutdown checks between sync phases (before orders, before offers)
+- Exit code 130 when interrupted (standard Unix convention)
+- TypeScript compiles, lint passes, all tests pass
+- Committed: feat(T033): Add graceful shutdown handling for SIGINT/SIGTERM
+
+## T034 - Create unit tests for config module
+- Created tests/unit/config.test.ts with 18 comprehensive unit tests
+- Mocked dotenv to prevent loading .env file during tests
+- Test coverage for loadConfig():
+  - Valid environment variables return correct config
+  - Missing required vars throw ConfigError with missingVars array
+  - Empty/whitespace strings treated as missing
+  - Invalid SUPABASE_URL format throws ConfigError
+  - Multiple valid URL formats accepted
+- Test coverage for getConfig() singleton caching:
+  - Returns same reference on subsequent calls
+  - Caches value (env changes after first call ignored)
+- Test coverage for resetConfig():
+  - Clears cached config
+  - Allows reload with new env values
+- Test coverage for ConfigError class:
+  - Correct name property
+  - Stores missingVars array
+  - Defaults to empty array
+  - Is instanceof Error
+- All 18 tests pass
+- Committed: feat(T034): Add unit tests for config module
+
+## T035 - Create unit tests for logger module
+- Created tests/unit/logger.test.ts with 33 comprehensive unit tests
+- Test coverage for LogLevel enum:
+  - Ordering: DEBUG (0) < INFO (1) < WARN (2) < ERROR (3)
+- Test coverage for Logger message filtering:
+  - Filters messages below minLevel
+  - All levels output correctly at each threshold
+- Test coverage for JSON output format:
+  - Valid JSON with timestamp, level, message
+  - ISO 8601 formatted timestamp
+  - Correct level string for each level
+- Test coverage for context handling:
+  - Includes context when provided
+  - Omits context property when undefined or empty
+  - Handles nested context objects
+- Test coverage for stderr/stdout routing:
+  - ERROR writes to stderr (console.error)
+  - DEBUG, INFO, WARN write to stdout (console.log)
+- Test coverage for pretty mode:
+  - Pretty mode formats JSON with indentation (newlines)
+  - Non-pretty mode outputs compact JSON
+  - Default is non-pretty
+- Test coverage for getLogger() environment variables:
+  - LOG_LEVEL=debug enables debug logging
+  - NODE_ENV=production disables pretty mode
+  - Undefined env vars use defaults
+- Test coverage for singleton behavior:
+  - Returns same instance on subsequent calls
+  - resetLogger() creates new instance
+- All 33 tests pass
+- Committed: feat(T035): Add unit tests for logger module
+
+## T036 - Create unit tests for auth module
+- Created tests/unit/auth.test.ts with 18 comprehensive unit tests
+- Mocked axios to isolate tests from actual HTTP requests
+- Mocked config and logger modules for test isolation
+- Test coverage for requestToken():
+  - Makes correct POST request with Basic Auth header
+  - Converts expires_in to absolute timestamp correctly
+  - Retries on 5xx errors with exponential backoff
+  - Throws AuthError immediately on 401 (invalid credentials)
+  - Throws AuthError immediately on 403 (forbidden)
+  - Throws AuthError after max retries exceeded
+- Test coverage for isTokenValid() behavior:
+  - Returns false for expired tokens
+  - Returns false when token expires within 60s buffer period
+- Test coverage for getToken() caching:
+  - Returns cached token when valid
+  - Requests new token when cache is empty
+  - Requests new token when cached token is expired
+- Test coverage for single-flight pattern:
+  - Prevents concurrent token requests (only one HTTP call for multiple callers)
+- Test coverage for clearTokenCache():
+  - Resets cache and pending request
+- Test coverage for AuthError class:
+  - Correct name property
+  - Stores statusCode
+  - Stores isRetryable flag
+  - Handles undefined statusCode
+  - Is instanceof Error
+- All 18 tests pass (74 total tests across 4 test files)
+- Committed: feat(T036): Add unit tests for auth module
+## T037 - Create unit tests for bolApi module
+- Created tests/unit/bolApi.test.ts with 41 comprehensive unit tests
+- Mocked axios with custom isAxiosError implementation for test isolation
+- Mocked config, logger, auth, and supabase modules for isolated testing
+- Test coverage for parseRetryAfter():
+  - Parses numeric seconds value correctly
+  - Parses HTTP-date format correctly
+  - Returns default (1000ms) for missing header
+  - Returns default (1000ms) for invalid header
+  - Caps delay at MAX_RETRY_DELAY_MS (5 minutes = 300000ms)
+  - Handles zero seconds correctly
+  - Handles negative seconds by falling back to HTTP-date parsing
+  - Returns 0 for HTTP-date in the past (retry immediately)
+- Test coverage for parseProblemDetails():
+  - Validates RFC 7807 required fields (type, title, status)
+  - Handles optional fields (detail, violations) correctly
+  - Returns undefined for missing required fields
+  - Returns undefined for null/non-object input
+  - Returns undefined for invalid field types
+  - Skips invalid violation entries while continuing to parse valid ones
+- Test coverage for createSyntheticProblemDetails():
+  - Creates valid RFC 7807 structure
+  - Maps common status codes to appropriate titles
+  - Uses "Error" for unknown status codes
+  - Preserves provided message in detail field
+- Test coverage for withRateLimitHandling():
+  - Returns result on successful request
+  - Retries on 429 with Retry-After header
+  - Throws after max retries exceeded
+  - Throws immediately for non-429 errors
+  - Throws immediately for non-axios errors
+  - Respects custom maxRetries option
+- Test coverage for getOrder():
+  - Returns success result with order data
+  - Returns notFound for 404 response
+  - Returns error result for other API errors
+- Test coverage for getOffer():
+  - Returns success result with offer data
+  - Returns notFound for 404 response
+  - Returns error result for other API errors
+- Test coverage for BolApiError class:
+  - Correct name property
+  - Stores statusCode
+  - Stores problemDetails
+  - Handles undefined statusCode
+  - Is instanceof Error
+- All 41 tests pass (115 total tests across 5 test files)
+- Committed: feat(T037): Add unit tests for bolApi module
+
+## T038 - Create unit tests for type transformations
+- Created tests/unit/bol-types.test.ts with 12 comprehensive unit tests
+- Test coverage for transformOrderToDbEntity():
+  - Maps all fields correctly (order_id, order_placed_at, last_changed_at, order_items, shipment_details, billing_details, raw_response, synced_at)
+  - Handles optional fields with null for missing (latestChangedDateTime, shipmentDetails, billingDetails)
+  - Sets synced_at to current timestamp (verified with fake timers)
+  - Preserves order items array structure with multiple items
+- Test coverage for transformOfferToDbEntity():
+  - Maps all fields correctly (offer_id, reference, ean, condition_name, condition_category, on_hold_by_retailer, bundle_prices, stock, fulfilment_method, mutation_at, raw_response, synced_at)
+  - Extracts fulfilment.method correctly for FBB and FBR
+  - Handles optional fields with null for missing (reference, ean, conditionName, conditionCategory, fulfilment, mutationDateTime)
+  - Handles missing fulfilment object gracefully (returns null for fulfilment_method)
+  - Sets synced_at to current timestamp
+  - Preserves bundle prices array structure
+  - Preserves stock structure with all fields
+  - Handles SECONDHAND condition category
+- All 12 tests pass (127 total tests across 6 test files)
+- Committed: feat(T038): Add unit tests for type transformation functions
+
+## T039 - Create unit tests for CLI sync module
+- Created tests/unit/sync.test.ts with 24 comprehensive unit tests
+- Test coverage for parseArgs():
+  - Default options for empty args
+  - Parses --verbose/-v flag
+  - Parses --help/-h flag
+  - Parses --orders-only flag
+  - Parses --offers-only flag
+  - Ignores unknown arguments for forward compatibility
+  - Parses multiple flags together
+  - Parses mixed short and long flags
+  - Handles flags in any order
+- Test coverage for shutdown state management:
+  - isShutdownRequested() returns false initially
+  - resetShutdownState() clears shutdown flag
+- Test coverage for setupShutdownHandlers():
+  - Registers SIGINT handler
+  - Registers SIGTERM handler
+  - Sets shutdownRequested on SIGINT
+  - Sets shutdownRequested on SIGTERM
+  - Logs info message on first signal
+  - Logs warning on second signal
+- Test coverage for SyncOptions interface:
+  - Valid object creation
+  - All required properties present
+- All 24 tests pass (151 total tests across 7 test files)
+- Committed: feat(T039): Add unit tests for CLI sync module
+
+## T040 - Enhance ESLint configuration
+- Enhanced eslint.config.js with comprehensive linting rules:
+  - Added linting for test files (tests/**/*.ts) via package.json lint script
+  - Enabled @typescript-eslint/explicit-function-return-type for src files (warn)
+  - Added no-console rule with exceptions for logger module and CLI
+  - Added @typescript-eslint/strict-boolean-expressions rule (warn)
+  - Added @typescript-eslint/no-floating-promises rule (error)
+  - Enabled type-aware linting with parserOptions.project
+- Fixed code issues to pass new rules:
+  - Fixed floating promise in src/cli/sync.ts (void main())
+  - Fixed strict boolean expression in src/services/auth.ts (explicit undefined check)
+  - Added explicit return type to handleShutdown arrow function
+  - Updated varsIgnorePattern in no-unused-vars for intentional unused variables
+- Updated package.json lint script to include tests/ directory
+- All 151 tests pass, lint passes for both src/ and tests/
+- Committed: feat(T040): Enhance ESLint configuration with type-aware rules
+
+## T041 - Add test coverage reporting to project
+- Configured vitest for coverage collection in vitest.config.ts:
+  - Provider: v8 (native Node.js coverage)
+  - Reporters: text, html, lcov
+  - Include: src/**/*.ts
+  - Exclude: src/**/*.d.ts, src/types/index.ts
+- Set coverage thresholds:
+  - statements: 80%
+  - branches: 70%
+  - functions: 80%
+  - lines: 80%
+- Added test:coverage script to package.json: "vitest run --coverage"
+- Installed @vitest/coverage-v8 dev dependency
+- Verified coverage/ already in .gitignore
+- All 151 tests pass, coverage reports correctly generated
+- Current coverage: 71.85% statements, 65.9% branches, 89.06% functions, 71.49% lines
+  (Thresholds not met due to integration-focused modules like sync.ts and supabase.ts)
+- Committed: feat(T041): Add test coverage reporting to project

@@ -1,0 +1,324 @@
+# Bol.com Retailer API v10 - External Contract Reference
+# This documents the subset of Bol.com API endpoints consumed by this feature
+# Source: https://api.bol.com/retailer/public/Retailer-API/
+
+openapi: 3.0.3
+info:
+  title: Bol.com Retailer API (Consumed Endpoints)
+  version: "10"
+  description: |
+    External API contract reference for Bol.com Retailer API.
+    This sync service consumes these endpoints from Bol.com.
+
+servers:
+  - url: https://api.bol.com/retailer-demo
+    description: Demo environment (static test data)
+  - url: https://api.bol.com/retailer
+    description: Production environment
+
+paths:
+  /orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: Get a single order by ID
+      tags:
+        - Orders
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The Bol.com order identifier
+          example: "1042823870"
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/vnd.retailer.v10+json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      security:
+        - bearerAuth: []
+
+  /offers/{offerId}:
+    get:
+      operationId: getOffer
+      summary: Get a single offer by ID
+      tags:
+        - Offers
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The Bol.com offer identifier
+          example: "13722de8-8182-d161-5422-4a0a1caab5c8"
+      responses:
+        "200":
+          description: Offer details
+          content:
+            application/vnd.retailer.v10+json:
+              schema:
+                $ref: "#/components/schemas/Offer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OAuth2 Bearer token from login.bol.com/token
+
+  responses:
+    Unauthorized:
+      description: Invalid or missing authentication
+      content:
+        application/vnd.retailer.v10+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/vnd.retailer.v10+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds to wait before retrying
+      content:
+        application/vnd.retailer.v10+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Order:
+      type: object
+      required:
+        - orderId
+        - orderPlacementDateTime
+        - orderItems
+      properties:
+        orderId:
+          type: string
+          description: Unique order identifier
+          example: "1042823870"
+        orderPlacementDateTime:
+          type: string
+          format: date-time
+          description: When the order was placed
+        latestChangedDateTime:
+          type: string
+          format: date-time
+          description: Last modification timestamp
+        orderItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+          minItems: 1
+        shipmentDetails:
+          $ref: "#/components/schemas/ShipmentDetails"
+        billingDetails:
+          $ref: "#/components/schemas/BillingDetails"
+
+    OrderItem:
+      type: object
+      required:
+        - orderItemId
+        - quantity
+        - unitPrice
+        - fulfilmentMethod
+      properties:
+        orderItemId:
+          type: string
+          description: Unique item identifier
+        quantity:
+          type: integer
+          minimum: 1
+        quantityShipped:
+          type: integer
+          minimum: 0
+          default: 0
+        quantityCancelled:
+          type: integer
+          minimum: 0
+          default: 0
+        unitPrice:
+          type: number
+          format: double
+        totalPrice:
+          type: number
+          format: double
+        timeFrameType:
+          type: string
+          enum: [STANDARD, EVENING, APPOINTMENT, SAMEDAY, SUNDAY]
+        fulfilmentMethod:
+          type: string
+          enum: [FBB, FBR]
+        distributionParty:
+          type: string
+          enum: [BOL, RETAILER]
+        cancellationRequest:
+          type: boolean
+          default: false
+
+    ShipmentDetails:
+      type: object
+      properties:
+        firstName:
+          type: string
+        surname:
+          type: string
+        streetName:
+          type: string
+        houseNumber:
+          type: string
+        zipCode:
+          type: string
+        city:
+          type: string
+        countryCode:
+          type: string
+
+    BillingDetails:
+      type: object
+      description: May contain "ANONYMISED" values per GDPR
+      properties:
+        firstName:
+          type: string
+        surname:
+          type: string
+        streetName:
+          type: string
+        houseNumber:
+          type: string
+        zipCode:
+          type: string
+        city:
+          type: string
+        countryCode:
+          type: string
+
+    Offer:
+      type: object
+      required:
+        - offerId
+        - bundlePrices
+        - stock
+      properties:
+        offerId:
+          type: string
+          format: uuid
+          description: Unique offer identifier
+        reference:
+          type: string
+          description: User-defined reference
+        ean:
+          type: string
+          description: European Article Number
+        conditionName:
+          type: string
+        conditionCategory:
+          type: string
+          enum: [NEW, SECONDHAND]
+        onHoldByRetailer:
+          type: boolean
+          default: false
+        unknownProductTitle:
+          type: string
+          description: Temporary title for uncategorized products
+        bundlePrices:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundlePrice"
+          minItems: 1
+        stock:
+          $ref: "#/components/schemas/Stock"
+        fulfilment:
+          $ref: "#/components/schemas/Fulfilment"
+        mutationDateTime:
+          type: string
+          format: date-time
+
+    BundlePrice:
+      type: object
+      required:
+        - quantity
+        - price
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+        price:
+          type: number
+          format: double
+
+    Stock:
+      type: object
+      required:
+        - amount
+        - managedByRetailer
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+        correctedStock:
+          type: integer
+          minimum: 0
+        managedByRetailer:
+          type: boolean
+
+    Fulfilment:
+      type: object
+      properties:
+        method:
+          type: string
+          enum: [FBB, FBR]
+        deliveryCode:
+          type: string
+
+    Problem:
+      type: object
+      description: RFC 7807 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri
+          example: "https://api.bol.com/problems"
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        violations:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              reason:
+                type: string
