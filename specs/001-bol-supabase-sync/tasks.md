@@ -242,7 +242,7 @@
   - Test transformOfferToDbEntity() extracts fulfilment.method correctly
   - Test transformOfferToDbEntity() handles optional fields (null for missing)
 
-- [ ] T039 [P] Create unit tests for CLI sync module in `tests/unit/sync.test.ts`:
+- [x] T039 [P] Create unit tests for CLI sync module in `tests/unit/sync.test.ts`:
   - Test parseArgs() parses --verbose/-v flag
   - Test parseArgs() parses --help/-h flag
   - Test parseArgs() parses --orders-only flag
