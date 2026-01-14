@@ -1,0 +1,42 @@
+{
+  "name": "bol-supabase-sync",
+  "version": "1.0.0",
+  "description": "Synchronizes Orders and Offers from Bol.com Retailer API to Supabase",
+  "type": "module",
+  "main": "dist/cli/sync.js",
+  "scripts": {
+    "sync": "node dist/cli/sync.js",
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/ tests/"
+  },
+  "keywords": [
+    "bol.com",
+    "supabase",
+    "sync",
+    "orders",
+    "offers"
+  ],
+  "author": "",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.1",
+    "axios": "^1.13.2",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.8",
+    "@typescript-eslint/eslint-plugin": "^8.53.0",
+    "@typescript-eslint/parser": "^8.53.0",
+    "@vitest/coverage-v8": "^4.0.17",
+    "eslint": "^9.39.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.17"
+  }
+}

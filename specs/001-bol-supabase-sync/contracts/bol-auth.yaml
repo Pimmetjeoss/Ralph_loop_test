@@ -1,0 +1,103 @@
+# Bol.com OAuth2 Token Endpoint - External Contract Reference
+# Source: https://api.bol.com/retailer/public/Retailer-API/authentication.html
+
+openapi: 3.0.3
+info:
+  title: Bol.com OAuth2 Authentication
+  version: "1.0"
+  description: |
+    OAuth2 Client Credentials flow for Bol.com Retailer API authentication.
+
+servers:
+  - url: https://login.bol.com
+    description: Authentication server
+
+paths:
+  /token:
+    post:
+      operationId: getAccessToken
+      summary: Request OAuth2 access token
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - grant_type
+              properties:
+                grant_type:
+                  type: string
+                  enum: [client_credentials]
+                  description: Must be "client_credentials"
+      responses:
+        "200":
+          description: Token granted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenError"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenError"
+      security:
+        - basicAuth: []
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: |
+        Base64-encoded "clientId:clientSecret"
+        Example: Authorization: Basic YWxhZGRpbjpvcGVuc2VzYW1l
+
+  schemas:
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+          description: JWT Bearer token
+          example: "eyJ0eXAiOiJKV1QiLCJhbGc..."
+        token_type:
+          type: string
+          enum: [Bearer]
+          description: Always "Bearer"
+        expires_in:
+          type: integer
+          description: Token lifetime in seconds (typically 299)
+          example: 299
+        scope:
+          type: string
+          description: Granted scopes (space-separated)
+
+    TokenError:
+      type: object
+      properties:
+        error:
+          type: string
+          enum:
+            - invalid_request
+            - invalid_client
+            - invalid_grant
+            - unauthorized_client
+            - unsupported_grant_type
+        error_description:
+          type: string
+          description: Human-readable error description
