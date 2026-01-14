@@ -204,7 +204,7 @@
   - Test pretty mode formats JSON with indentation
   - Test getLogger() respects LOG_LEVEL and NODE_ENV environment variables
 
-- [ ] T036 [P] Create unit tests for auth module in `tests/unit/auth.test.ts`:
+- [x] T036 [P] Create unit tests for auth module in `tests/unit/auth.test.ts`:
   - Test requestToken() makes correct POST request with Basic Auth header
   - Test requestToken() converts expires_in to absolute timestamp
   - Test requestToken() retries on 5xx errors with exponential backoff
