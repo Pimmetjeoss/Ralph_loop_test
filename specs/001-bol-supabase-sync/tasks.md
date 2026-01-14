@@ -264,7 +264,7 @@
 
 ### Test Infrastructure
 
-- [ ] T041 Add test coverage reporting to project:
+- [x] T041 Add test coverage reporting to project:
   - Configure vitest for coverage collection in `vitest.config.ts`
   - Add `test:coverage` script to `package.json`
   - Set coverage thresholds: statements 80%, branches 70%, functions 80%, lines 80%
