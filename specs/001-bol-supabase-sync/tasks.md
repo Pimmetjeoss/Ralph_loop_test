@@ -234,7 +234,7 @@
   - Test getOffer() returns notFound for 404 response
   - Mock axios for isolated testing
 
-- [ ] T038 [P] Create unit tests for type transformations in `tests/unit/bol-types.test.ts`:
+- [x] T038 [P] Create unit tests for type transformations in `tests/unit/bol-types.test.ts`:
   - Test transformOrderToDbEntity() maps all fields correctly
   - Test transformOrderToDbEntity() handles optional fields (null for missing)
   - Test transformOrderToDbEntity() sets synced_at to current timestamp
