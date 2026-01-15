@@ -1,7 +1,7 @@
 param(
     [int]$MaxIterations = 40,
     [int]$SleepSeconds = 2,
-    [string]$TasksFile = "specs/001-bol-supabase-sync/tasks.md"
+    [string]$TasksFile = "specs/002-bol-content-upload/tasks.md"
 )
 
 Set-StrictMode -Version Latest

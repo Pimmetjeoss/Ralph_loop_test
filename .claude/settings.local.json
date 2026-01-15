@@ -3,7 +3,48 @@
     "allow": [
       "mcp__supabase__list_projects",
       "mcp__supabase__get_project_url",
-      "mcp__supabase__get_publishable_keys"
+      "mcp__supabase__get_publishable_keys",
+      "Bash(pwsh:*)",
+      "Bash(powershell -ExecutionPolicy Bypass -File:*)",
+      "WebFetch(domain:api.bol.com)",
+      "Bash(dir /B)",
+      "WebSearch",
+      "mcp__supabase__search_docs",
+      "WebFetch(domain:developer.okta.com)",
+      "WebFetch(domain:www.scalekit.com)",
+      "WebFetch(domain:dev.to)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:supabase.com)",
+      "WebFetch(domain:www.codewithyou.com)",
+      "mcp__supabase__list_tables",
+      "mcp__supabase__get_advisors",
+      "Bash(npm run typecheck:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run test:*)",
+      "mcp__supabase__apply_migration",
+      "Bash(npm run lint)",
+      "Bash(npm run sync:*)",
+      "Bash(powershell -Command:*)",
+      "Bash(npm test:*)",
+      "mcp__supabase__execute_sql",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:docs.composio.dev)",
+      "WebFetch(domain:composio.dev)",
+      "Bash(curl:*)",
+      "Bash(git rm:*)",
+      "Bash(git remote add:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(gh pr create --base master --title \"feat: Bol.com to Supabase sync\" --body \"$\\(cat <<''EOF''\n## Summary\n- Complete Bol.com Retailer API integration for syncing orders and offers to Supabase\n- Automation scripts \\(ralph.ps1, ralph-speckit.ps1\\) for autonomous task execution\n- 151 unit and integration tests with full coverage reporting\n\n## Features\n- **Authentication**: OAuth2 client credentials flow with automatic token refresh\n- **Orders sync**: Fetch and store orders with shipment/billing details\n- **Offers sync**: Fetch and store product offers with stock/pricing\n- **Idempotent upserts**: Safe to run multiple times without duplicates\n- **Retry logic**: Exponential backoff for transient failures\n\n## Test plan\n- [x] All 151 tests passing \\(`npm test`\\)\n- [x] Manual sync test against real Bol.com API\n- [x] Data verified in Supabase dashboard\n\n🤖 Generated with [Claude Code]\\(https://claude.ai/code\\)\nEOF\n\\)\")",
+      "Bash(git fetch:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(git clone:*)",
+      "Bash(if not exist \"C:\\\\Users\\\\pimme\\\\.claude\\\\skills\" mkdir \"C:\\\\Users\\\\pimme\\\\.claude\\\\skills\")"
     ]
-  }
+  },
+  "disabledMcpjsonServers": [
+    "n8n-mcp"
+  ]
 }

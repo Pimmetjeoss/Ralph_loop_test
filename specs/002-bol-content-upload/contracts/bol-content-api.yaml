@@ -1,0 +1,361 @@
+openapi: 3.0.3
+info:
+  title: Bol.com Product Content API (Demo)
+  description: |
+    OpenAPI specification for the Bol.com Retailer API v10 Product Content endpoints.
+    This spec covers only the endpoints used by the 002-bol-content-upload feature.
+  version: 10.0.0
+  contact:
+    name: Bol.com Developer Portal
+    url: https://developers.bol.com/
+
+servers:
+  - url: https://api.bol.com/retailer-demo
+    description: Demo environment (stateless, test data)
+  - url: https://api.bol.com/retailer
+    description: Production environment
+
+security:
+  - BearerAuth: []
+
+paths:
+  /content/products:
+    post:
+      operationId: createProductContent
+      summary: Create content for a product
+      description: |
+        Submit product content (attributes and assets) to Bol.com for processing.
+        Returns a process status with an ID for tracking the upload.
+
+        Processing is asynchronous - use the upload report endpoint to check status.
+      tags:
+        - Product Content
+      requestBody:
+        required: true
+        content:
+          application/vnd.retailer.v10+json:
+            schema:
+              $ref: '#/components/schemas/ContentRequest'
+            example:
+              language: nl
+              attributes:
+                - id: EAN
+                  values:
+                    - value: "0811571018314"
+                - id: Title
+                  values:
+                    - value: "Product Name"
+                - id: Description
+                  values:
+                    - value: "Product description text"
+                - id: Weight
+                  values:
+                    - value: "500"
+                      unitId: "g"
+              assets:
+                - url: "https://storage.example.com/image.jpg"
+                  labels:
+                    - FRONT
+      responses:
+        '202':
+          description: Content accepted for processing
+          content:
+            application/vnd.retailer.v10+json:
+              schema:
+                $ref: '#/components/schemas/ProcessStatus'
+              example:
+                id: "3f2cc9f9-79de-472c-aeb7-fef416b77928"
+                entityId: "0811571018314"
+                eventType: "CREATE_CONTENT"
+                description: "Create content for product."
+                status: "PENDING"
+                createTimestamp: "2026-01-16T10:00:00Z"
+                links:
+                  - rel: "self"
+                    href: "https://api.bol.com/retailer-demo/process-status/3f2cc9f9-79de-472c-aeb7-fef416b77928"
+                    method: "GET"
+        '400':
+          description: Invalid request (validation error)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Unauthorized (invalid or expired token)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '429':
+          description: Rate limit exceeded
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before retrying
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /content/upload-report/{uploadId}:
+    get:
+      operationId: getUploadReport
+      summary: Get an upload report by upload ID
+      description: |
+        Retrieve the processing status of a content upload.
+
+        Reports are available for up to 28 days after submission.
+        Processing may take up to 1 hour - poll periodically for status updates.
+      tags:
+        - Product Content
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          description: The upload ID from the content creation response
+          schema:
+            type: string
+            format: uuid
+          example: "3f2cc9f9-79de-472c-aeb7-fef416b77928"
+      responses:
+        '200':
+          description: Upload report retrieved successfully
+          content:
+            application/vnd.retailer.v10+json:
+              schema:
+                $ref: '#/components/schemas/UploadReport'
+              example:
+                uploadId: "3f2cc9f9-79de-472c-aeb7-fef416b77928"
+                language: "nl"
+                status: "PUBLISHED"
+                attributes:
+                  - id: "EAN"
+                    status: "PUBLISHED"
+                    subStatus: "VALID_EAN"
+                    subStatusDescription: "The EAN is valid."
+                  - id: "Title"
+                    status: "PUBLISHED"
+                assets:
+                  - id: "image-front"
+                    status: "PUBLISHED"
+        '404':
+          description: Upload report not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '429':
+          description: Rate limit exceeded
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: OAuth2 Bearer token from Bol.com login endpoint
+
+  schemas:
+    ContentRequest:
+      type: object
+      required:
+        - language
+        - attributes
+      properties:
+        language:
+          type: string
+          enum: [nl, nl-BE, fr, fr-BE]
+          description: |
+            Content language:
+            - nl: Netherlands/Dutch Belgium
+            - nl-BE: Dutch Belgium only
+            - fr: France/Wallonia
+            - fr-BE: Wallonia only
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attribute'
+          minItems: 1
+          description: Product attributes (EAN required)
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asset'
+          description: Product assets (images, PDFs, videos)
+
+    Attribute:
+      type: object
+      required:
+        - id
+        - values
+      properties:
+        id:
+          type: string
+          description: Attribute identifier from Bol.com data model
+          example: "Title"
+        values:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttributeValue'
+          minItems: 1
+
+    AttributeValue:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          type: string
+          description: The attribute value
+        unitId:
+          type: string
+          description: Unit identifier for measurements
+          example: "g"
+
+    Asset:
+      type: object
+      required:
+        - url
+        - labels
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Publicly accessible URL for the asset
+        labels:
+          type: array
+          items:
+            type: string
+            enum:
+              - FRONT
+              - SIDE
+              - BACK
+              - DETAIL
+              - ON_MODEL
+              - MANUAL
+              - VIDEO
+              - CE_MARKING
+          minItems: 1
+          maxItems: 2
+          description: Asset labels (1-2 per asset)
+
+    ProcessStatus:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Process ID for tracking
+        entityId:
+          type: string
+          description: Entity identifier (e.g., EAN)
+        eventType:
+          type: string
+          description: Type of operation
+          example: "CREATE_CONTENT"
+        description:
+          type: string
+          description: Human-readable description
+        status:
+          type: string
+          enum: [PENDING, SUCCESS, FAILURE, TIMEOUT]
+          description: Processing status
+        createTimestamp:
+          type: string
+          format: date-time
+          description: When the process was created
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+
+    Link:
+      type: object
+      properties:
+        rel:
+          type: string
+        href:
+          type: string
+          format: uri
+        method:
+          type: string
+          enum: [GET, POST, PUT, DELETE]
+
+    UploadReport:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        language:
+          type: string
+          enum: [nl, nl-BE, fr, fr-BE]
+        status:
+          type: string
+          enum: [PUBLISHED, DECLINED, IN_PROGRESS]
+          description: Overall upload status
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadReportItem'
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/UploadReportItem'
+
+    UploadReportItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Attribute or asset identifier
+        status:
+          type: string
+          enum: [PUBLISHED, DECLINED, IN_PROGRESS]
+        subStatus:
+          type: string
+          description: Detailed status code
+          example: "VALID_EAN"
+        subStatusDescription:
+          type: string
+          description: Human-readable explanation
+
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Problem type URI
+        title:
+          type: string
+          description: Short problem summary
+        status:
+          type: integer
+          description: HTTP status code
+        detail:
+          type: string
+          description: Detailed explanation
+        violations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemViolation'
+
+    ProblemViolation:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Field or parameter name
+        reason:
+          type: string
+          description: Why validation failed

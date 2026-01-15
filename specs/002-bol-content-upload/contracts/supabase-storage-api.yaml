@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: Supabase Storage API (Internal)
+  description: |
+    Internal API contract for Supabase Storage operations used by the content upload pipeline.
+    These operations are performed via the @supabase/supabase-js SDK, not direct HTTP calls.
+  version: 2.0.0
+
+servers:
+  - url: "{supabaseUrl}/storage/v1"
+    description: Supabase Storage endpoint
+    variables:
+      supabaseUrl:
+        default: https://your-project.supabase.co
+        description: Supabase project URL from SUPABASE_URL env
+
+paths:
+  /object/{bucketName}/{objectPath}:
+    post:
+      operationId: uploadObject
+      summary: Upload a file to storage
+      description: |
+        Upload a file to the product-assets bucket.
+        Used for uploading product images and PDFs before sending URLs to Bol.com.
+
+        SDK equivalent:
+        ```typescript
+        await supabase.storage
+          .from('product-assets')
+          .upload(path, file, { upsert: true });
+        ```
+      tags:
+        - Storage
+      parameters:
+        - name: bucketName
+          in: path
+          required: true
+          schema:
+            type: string
+            example: product-assets
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+            example: products/1234567890123/image-front.jpg
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: File uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          description: Invalid request
+        '409':
+          description: File already exists (when upsert=false)
+
+  /object/public/{bucketName}/{objectPath}:
+    get:
+      operationId: getPublicUrl
+      summary: Get public URL for an object
+      description: |
+        Retrieve the public URL for an uploaded asset.
+        Requires bucket to be configured as public.
+
+        SDK equivalent:
+        ```typescript
+        const { data } = supabase.storage
+          .from('product-assets')
+          .getPublicUrl(path);
+        ```
+      tags:
+        - Storage
+      parameters:
+        - name: bucketName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Public URL generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUrlResponse'
+
+components:
+  schemas:
+    UploadResponse:
+      type: object
+      properties:
+        Id:
+          type: string
+          description: Unique identifier for the uploaded object
+        Key:
+          type: string
+          description: Full path to the object in storage
+
+    PublicUrlResponse:
+      type: object
+      properties:
+        publicUrl:
+          type: string
+          format: uri
+          description: Public URL for the asset
+          example: https://your-project.supabase.co/storage/v1/object/public/product-assets/products/1234567890123/image-front.jpg
+
+    StorageError:
+      type: object
+      properties:
+        statusCode:
+          type: string
+        error:
+          type: string
+        message:
+          type: string
